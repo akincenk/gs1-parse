@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     kotlin("jvm") version "2.4.21"
     application
@@ -15,7 +17,17 @@ dependencies {
 }
 
 kotlin {
-    jvmToolchain(17)
+    // Build and test JDK; CI passes -PjavaToolchain=21 to really test on 21.
+    jvmToolchain(providers.gradleProperty("javaToolchain").orElse("17").get().toInt())
+    compilerOptions {
+        // The jar stays Java 17 bytecode and JDK 17 API, whatever the toolchain.
+        jvmTarget.set(JvmTarget.JVM_17)
+        freeCompilerArgs.add("-Xjdk-release=17")
+    }
+}
+
+tasks.withType<JavaCompile>().configureEach {
+    options.release.set(17)
 }
 
 application {
@@ -25,4 +37,5 @@ application {
 
 tasks.test {
     useJUnitPlatform()
+    doFirst { logger.lifecycle("Tests run on Java ${javaLauncher.get().metadata.javaRuntimeVersion}") }
 }

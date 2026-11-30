@@ -137,11 +137,12 @@ class ParserTest {
 
     @Test
     fun `missing separator after variable length data swallows the next AI`() {
-        // Without a separator, "17261231" becomes part of the batch number. Nothing can detect this,
-        // but the result is still a valid batch, so callers must not trust a missing (17).
+        // Without a separator, "17261231" becomes part of the batch number. The data is still a valid
+        // batch and is kept as scanned, but the tail reads as a date, so the parser warns.
         val r = parse("0109506000134352" + "10AB12" + "17261231")
         assertEquals("AB1217261231", r["10"]?.raw)
         assertNull(r["17"])
+        assertEquals("(10) may contain (17) 261231; was a separator lost?", r.warnings.single().message)
     }
 
     @Test

@@ -81,8 +81,14 @@ Parse one or more scans, or pipe a scan log, one scan per line:
 ```sh
 gs1-parse "]C10109506000134352" "(00)106141411234567897"
 gs1-parse --today 2026-11-21 < examples/receiving-dock-scans.txt
-gs1-parse --json "(01)09506000134352(3912)1241999"
+gs1-parse --json "(415)9520123456788(8020)1234567890(3912)1241999"   # payment slip: pay to, reference, amount
 gs1-parse --sep '^' '010950600013435210AB12^17280531'  # scanner sends ^ for FNC1
+```
+
+The `--json` line prints one JSON object per scan:
+
+```json
+{"valid":true,"elements":[{"ai":"415","title":"PAY TO","raw":"9520123456788","type":"text"},{"ai":"8020","title":"REF No.","raw":"1234567890","type":"text"},{"ai":"3912","title":"AMOUNT","raw":"1241999","type":"money","value":"19.99","currencyNumeric":"124","currency":"CAD"}],"errors":[],"warnings":[]}
 ```
 
 Exit status is 0 when every scan is valid, 1 when at least one is not, 2 for usage errors.
