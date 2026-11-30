@@ -32,7 +32,8 @@ jobs:
       - name: Test and build the CLI
         run: ./gradlew --no-daemon -PjavaToolchain=${{ matrix.java }} test installDist
       - name: Check the classes stay Java 17 bytecode
-        run: javap -v build/classes/kotlin/main/io/github/akincenk/gs1/CliKt.class | grep -q "major version: 61"
+        run: |
+          javap -v build/classes/kotlin/main/io/github/akincenk/gs1/CliKt.class | grep -q "major version: 61"
       - name: Run the CLI on the example scans
         run: |
           set +e
