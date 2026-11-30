@@ -50,7 +50,7 @@ class CliTest {
             """{"valid":true,"elements":[""" +
                 """{"ai":"01","title":"GTIN","raw":"09506000134352","type":"text"},""" +
                 """{"ai":"3912","title":"AMOUNT","raw":"1241999","type":"money","value":"19.99","currencyNumeric":"124","currency":"CAD"},""" +
-                """{"ai":"422","title":"ORIGIN","raw":"124","type":"text","notChecked":["iso3166"]}""" +
+                """{"ai":"422","title":"ORIGIN","raw":"124","type":"text"}""" +
                 """],"errors":[],"warnings":[]}""" + "\n",
             r.out,
         )
