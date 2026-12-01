@@ -83,7 +83,12 @@ gs1-parse "]C10109506000134352" "(00)106141411234567897"
 gs1-parse --today 2026-11-21 < examples/receiving-dock-scans.txt
 gs1-parse --json "(415)9520123456788(8020)1234567890(3912)1241999"   # payment slip: pay to, reference, amount
 gs1-parse --sep '^' '010950600013435210AB12^17280531'  # scanner sends ^ for FNC1
+gs1-parse --sep '{GS}' '010950600013435210AB12{GS}17280531'  # scanner sends a text marker
 ```
+
+Without `--sep`, a `^`, `~`, `|` or `{` inside a value is reported with a hint to set it as the
+separator. A marker made only of letters and digits is refused, since it would match GS1 data.
+Error positions always refer to the scan as given.
 
 The `--json` line prints one JSON object per scan:
 

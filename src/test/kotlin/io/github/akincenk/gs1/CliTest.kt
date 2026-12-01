@@ -71,6 +71,18 @@ class CliTest {
     }
 
     @Test
+    fun `text marker separator and the hint when it is not set`() {
+        val scan = "010950600013435210AB{GS}21X"
+        val r = run("--sep", "{GS}", scan)
+        assertEquals(0, r.code, r.out)
+        assertTrue("(21) SERIAL: X" in r.out)
+        val plain = run(scan)
+        assertEquals(1, plain.code)
+        assertTrue("if the scanner sends '{' for FNC1" in plain.out, plain.out)
+        assertEquals(2, run("--sep", "GS", scan).code)
+    }
+
+    @Test
     fun `pairing errors and the option to skip them`() {
         val scan = "]C1" + "0210614141000453" + "15270115"
         assertEquals(1, run(scan).code)
@@ -83,6 +95,7 @@ class CliTest {
         assertEquals(2, run("--bogus").code)
         assertEquals(2, run("--sep").code)
         assertEquals(2, run("--sep", "ab", "x").code)
+        assertEquals(2, run("--sep", "", "x").code)
         assertEquals(2, run("--today", "21/11/2026", "x").code)
         assertEquals(0, run("--help").code)
     }
