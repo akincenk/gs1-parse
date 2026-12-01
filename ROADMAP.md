@@ -20,7 +20,8 @@ the number in front is the issue number. Estimates are rough.
    these, say so in the message, and let `ParseOptions` take a multi-character marker. **Done:**
    `ParseOptions.separator` is a `String`, error positions are mapped back to the input.
 4. **ISO 3166 numeric country codes (1.5 h).** Implement the `iso3166` and `iso3166999` linters
-   with a bundled code list and a test that the list matches the alpha-2 list from the JDK.
+   with a bundled code list and a test that the list matches the alpha-2 list from the JDK. **Done:**
+   249 codes from the GS1 Syntax Engine's own linter; the test compares the count with the JDK.
 5. **Remaining linters (4 h).** `csumalpha`, `pieceoftotal`, `hyphen`, `latitude`, `longitude`,
    `iban`, `mediatype`, `packagetype`, `importeridx`, `posinseqslash`, `nozeroprefix`,
    `hasnondigit`, `couponcode`, `couponposoffer` and the rest, each checked against the GS1

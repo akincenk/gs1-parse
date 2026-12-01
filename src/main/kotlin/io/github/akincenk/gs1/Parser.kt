@@ -10,7 +10,7 @@ data class Gs1Element(
     val raw: String,
     /** Typed value, or null when the data failed a check. */
     val value: Gs1Value?,
-    /** Dictionary checks this library does not implement yet, e.g. "iso3166". */
+    /** Dictionary checks this library does not implement yet, e.g. "pieceoftotal". */
     val notChecked: List<String> = emptyList(),
 )
 

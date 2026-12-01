@@ -132,8 +132,31 @@ class ParserTest {
         val r = parse("0109506000134352" + "422124" + "10LOT1")
         assertTrue(r.isValid, r.errors.toString())
         assertEquals("(422) should be followed by a separator (FNC1)", r.warnings.single().message)
-        assertEquals(listOf("iso3166"), r["422"]?.notChecked)
+        assertEquals(emptyList(), r["422"]?.notChecked)
         assertEquals("LOT1", r["10"]?.raw)
+    }
+
+    @Test
+    fun `ISO 3166 numeric country codes`() {
+        assertTrue(parse("(01)09506000134352(422)124").isValid) // Canada
+        assertTrue(parse("(01)09506000134352(423)124840276").isValid) // Canada, USA, Germany
+        val bad = parse("(01)09506000134352(422)999")
+        assertEquals("(422) 999 is not an ISO 3166 numeric country code", bad.errors.single().message)
+        val second = parse("(01)09506000134352(423)124000")
+        assertEquals("(423) 000 is not an ISO 3166 numeric country code", second.errors.single().message)
+        assertTrue(parse("(01)09506000134352(7030)999ABC").isValid) // 999 allowed for processors
+        assertTrue(parse("(01)09506000134352(7030)826ABC").isValid)
+        assertEquals(
+            "(7030) 998 is not an ISO 3166 numeric country code or 999",
+            parse("(01)09506000134352(7030)998ABC").errors.single().message,
+        )
+    }
+
+    @Test
+    fun `numeric country list has one code per JDK alpha-2 country`() {
+        // A different count means ISO 3166 changed and the bundled list needs an update.
+        assertEquals(java.util.Locale.getISOCountries().size, Linters.iso3166Numeric.size)
+        assertTrue(Linters.iso3166Numeric.all { it.length == 3 && it.all(Char::isDigit) })
     }
 
     @Test

@@ -47,11 +47,13 @@ It also helps when you are debugging a scanner setup: the CLI shows exactly wher
   and (393n), `Count` for (30) and (37), `Text` for everything else.
 - Warns when a fixed-length AI that is not in the predefined-length table, such as (422), is not
   followed by a separator.
+- Checks ISO 3166 numeric country codes, such as (422) ORIGIN, against the 249 codes the GS1
+  Syntax Engine accepts; `999` only where the dictionary allows it (7030 to 7039).
 - Never throws on bad input. Every problem comes back with its position in the scan.
 
-Not done yet, and listed per element as `notChecked` so nothing passes silently: ISO 3166
-numeric country codes and the less common linters (`csumalpha`, `pieceoftotal`, `latitude`,
-`iban`, ...). Company prefix position checks (`gcppos1`, `gcppos2`) need GS1's prefix allocation
+Not done yet, and listed per element as `notChecked` so nothing passes silently: the less common
+linters (`csumalpha`, `pieceoftotal`, `latitude`, `iban`, ...). Company prefix position checks
+(`gcppos1`, `gcppos2`) need GS1's prefix allocation
 data and are skipped. See [ROADMAP.md](ROADMAP.md).
 
 One limit no parser can fix: when a scanner drops the separator after a variable-length field,
