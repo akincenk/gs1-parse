@@ -5,6 +5,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -215,9 +216,35 @@ class ParserTest {
 
     @Test
     fun `scanner that sends another separator character`() {
-        val r = Gs1.parse("010950600013435210AB12|17261231", opts.copy(separator = '|'))
+        val r = Gs1.parse("010950600013435210AB12|17261231", opts.copy(separator = "|"))
         assertTrue(r.isValid, r.errors.toString())
         assertEquals("AB12", r["10"]?.raw)
+    }
+
+    @Test
+    fun `text marker as separator, positions refer to the input`() {
+        val r = Gs1.parse("]C1010950600013435210AB12{GS}17261299", opts.copy(separator = "{GS}"))
+        assertEquals("AB12", r["10"]?.raw)
+        val e = r.errors.single()
+        assertEquals("17", e.ai)
+        // "]C1" + 16 + "10AB12" + "{GS}" + "17" puts the date at input index 31 (28 without the mapping)
+        assertEquals(31, e.position, e.message)
+    }
+
+    @Test
+    fun `substitute separator character gets a hint`() {
+        for (c in listOf('^', '~', '|', '{')) {
+            val r = parse("010950600013435210AB12${c}17261231")
+            val msg = r.errors.single().message
+            assertTrue("if the scanner sends '$c' for FNC1, set it as the separator" in msg, msg)
+        }
+        val other = parse("010950600013435210AB12\u00A717261231").errors.single().message
+        assertTrue("separator" !in other, other)
+    }
+
+    @Test
+    fun `empty separator is refused`() {
+        assertFailsWith<IllegalArgumentException> { Gs1.parse("0109506000134352", opts.copy(separator = "")) }
     }
 
     @Test

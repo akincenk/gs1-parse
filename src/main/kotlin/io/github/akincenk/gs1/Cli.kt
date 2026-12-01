@@ -14,7 +14,8 @@ With no DATA, reads one scan per line from standard input.
 
 Options:
   --json         print one JSON object per scan
-  --sep C        treat character C as the separator, for scanners that do not send GS
+  --sep S        treat S as the separator, for scanners that do not send GS:
+                 a character such as ^ or a marker such as {GS}
   --today DATE   reference date (YYYY-MM-DD) for two-digit years, default today
   --no-associations
                  skip AI pairing rules such as "(02) needs (37)"; use when a scan
@@ -46,8 +47,11 @@ fun runCli(args: List<String>, stdin: Sequence<String>, out: PrintStream, err: P
             "--sep", "--today" -> {
                 val v = args.getOrNull(++i) ?: return usage(err, "$a needs a value")
                 if (a == "--sep") {
-                    if (v.length != 1) return usage(err, "--sep takes a single character")
-                    options = options.copy(separator = v[0])
+                    if (v.isEmpty()) return usage(err, "--sep needs a character or a marker such as {GS}")
+                    if (v.all { it.isLetterOrDigit() }) {
+                        return usage(err, "--sep \"$v\" would match GS1 data; use a symbol such as ^ or a marker such as {GS}")
+                    }
+                    options = options.copy(separator = v)
                 } else {
                     val d = try {
                         LocalDate.parse(v)

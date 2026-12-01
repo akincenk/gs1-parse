@@ -31,8 +31,11 @@ data class Gs1Result(
 data class ParseOptions(
     /** Reference date for two-digit years. */
     val today: LocalDate = LocalDate.now(),
-    /** Character the scanner sends for FNC1. Most send ASCII 29 (GS). */
-    val separator: Char = Gs1.GS,
+    /**
+     * What the scanner sends for FNC1: most send ASCII 29 (GS); some keyboard-wedge setups send a
+     * character such as `^` or a text marker such as `{GS}`. Error positions still refer to the input.
+     */
+    val separator: String = Gs1.GS.toString(),
     val dictionary: Gs1Dictionary = Gs1Dictionary.bundled,
     /**
      * Check the dictionary's AI pairings (`req=`, `ex=`), e.g. (02) needs (37). GS1 applies them to all
@@ -44,6 +47,9 @@ data class ParseOptions(
 object Gs1 {
     const val GS: Char = '\u001D'
 
+    /** Characters keyboard-wedge scanners are often set to send for FNC1; none is in a GS1 character set. */
+    private val SUBSTITUTE_SEPARATORS = setOf('^', '~', '|', '{')
+
     /** Symbology identifiers (ISO/IEC 15424) that announce GS1 data. */
     private val GS1_SYMBOLOGY_IDS = setOf("]C1", "]e0", "]d2", "]Q3", "]J1")
 
@@ -53,6 +59,7 @@ object Gs1 {
      * Never throws for bad input; problems are returned in [Gs1Result.errors].
      */
     fun parse(input: String, options: ParseOptions = ParseOptions()): Gs1Result {
+        require(options.separator.isNotEmpty()) { "separator must not be empty" }
         val errors = mutableListOf<Gs1Issue>()
         val warnings = mutableListOf<Gs1Issue>()
 
@@ -72,10 +79,16 @@ object Gs1 {
             return Gs1Result(emptyList(), errors, warnings)
         }
 
+        // origin[i] is where character i of data came from in the input, after a marker is replaced.
+        var origin: IntArray? = null
         val pieces = if (data.startsWith("(")) {
             splitBracketed(data, options.dictionary, errors)
         } else {
-            if (options.separator != GS) data = data.replace(options.separator, GS)
+            if (options.separator != GS.toString()) {
+                val (replaced, map) = replaceSeparator(data, options.separator)
+                data = replaced
+                origin = map
+            }
             splitRaw(data, options.dictionary, errors, warnings).also { warnSwallowed(it, options, warnings) }
         }
 
@@ -83,8 +96,29 @@ object Gs1 {
         checkDuplicates(pieces, errors)
         // Pairings only make sense when every element was read; a broken scan already has its error.
         if (options.checkAssociations && errors.isEmpty()) checkAssociations(pieces, errors)
-        if (prefix == 0) return Gs1Result(elements, errors, warnings)
-        return Gs1Result(elements, errors.map { it.copy(position = it.position + prefix) }, warnings.map { it.copy(position = it.position + prefix) })
+        if (prefix == 0 && origin == null) return Gs1Result(elements, errors, warnings)
+        fun Gs1Issue.toInput() = copy(position = prefix + (origin?.getOrNull(position) ?: position))
+        return Gs1Result(elements, errors.map { it.toInput() }, warnings.map { it.toInput() })
+    }
+
+    /** Replaces every [marker] with GS; the array maps each output index (and the end) to its input index. */
+    private fun replaceSeparator(data: String, marker: String): Pair<String, IntArray> {
+        val out = StringBuilder()
+        val origin = mutableListOf<Int>()
+        var i = 0
+        while (i < data.length) {
+            if (data.startsWith(marker, i)) {
+                out.append(GS)
+                origin += i
+                i += marker.length
+            } else {
+                out.append(data[i])
+                origin += i
+                i++
+            }
+        }
+        origin += data.length
+        return out.toString() to origin.toIntArray()
     }
 
     private class Piece(val position: Int, val def: AiDefinition, val raw: String)
@@ -219,7 +253,12 @@ object Gs1 {
             val part = raw.substring(offset, offset + len)
             val bad = part.indexOfFirst { !comp.charSet.accepts(it) }
             if (bad >= 0) {
-                fail(offset + bad, "character '${printable(part[bad])}' is not allowed (${describe(comp.charSet)})")
+                val hint = if (part[bad] in SUBSTITUTE_SEPARATORS) {
+                    "; if the scanner sends '${part[bad]}' for FNC1, set it as the separator (--sep in the CLI)"
+                } else {
+                    ""
+                }
+                fail(offset + bad, "character '${printable(part[bad])}' is not allowed (${describe(comp.charSet)})$hint")
                 break
             }
             for (linter in comp.linters) {

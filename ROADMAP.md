@@ -17,7 +17,8 @@ the number in front is the issue number. Estimates are rough.
    digit test; random batch numbers matched (20) and (31nn) too often without that rule.
 3. **Hint for substitute separator characters (1 h).** Some keyboard-wedge scanners send `^`,
    `~` or a text marker like `{GS}` instead of ASCII 29. When a character-set error hits one of
-   these, say so in the message, and let `ParseOptions` take a multi-character marker.
+   these, say so in the message, and let `ParseOptions` take a multi-character marker. **Done:**
+   `ParseOptions.separator` is a `String`, error positions are mapped back to the input.
 4. **ISO 3166 numeric country codes (1.5 h).** Implement the `iso3166` and `iso3166999` linters
    with a bundled code list and a test that the list matches the alpha-2 list from the JDK. **Done:**
    249 codes from the GS1 Syntax Engine's own linter; the test compares the count with the JDK.
