@@ -135,6 +135,16 @@ Copyright BWIPP project, Zint project and GS1 AISBL, licensed under the Apache L
 (copy next to the file). GS1 is a registered trademark of GS1 AISBL; this project is not
 affiliated with GS1.
 
+## Results
+
+CI health over time (measured on GitHub Actions):
+
+- 2026-12-12: CI downloaded every Gradle dependency from Maven Central on each of the 4 matrix
+  jobs. 2 of the last 23 CI runs failed before any test ran because Maven Central answered
+  HTTP 429 (Too Many Requests). CI now caches `~/.gradle` (`cache: gradle` in `setup-java`).
+  On the same commit, the "Test and build the CLI" step took 219 s summed over the 4 jobs
+  without the cache and 76 s with it.
+
 ## License
 
 MIT, see [LICENSE](LICENSE). The bundled dictionary keeps its Apache 2.0 license.
