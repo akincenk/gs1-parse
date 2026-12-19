@@ -28,6 +28,8 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
+          # cache deps so 4 parallel jobs don't hit Maven Central rate limits (429)
+          cache: gradle
       - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
       - name: Test and build the CLI
         run: ./gradlew --no-daemon -PjavaToolchain=${{ matrix.java }} test installDist
