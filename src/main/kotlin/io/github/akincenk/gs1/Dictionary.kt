@@ -64,6 +64,9 @@ class Gs1Dictionary(private val definitions: Map<String, AiDefinition>) {
 
     val size: Int get() = definitions.size
 
+    /** Every AI definition, one per AI. */
+    val all: Collection<AiDefinition> get() = definitions.values
+
     /** Finds the AI that starts at [index] of [data]. AIs are prefix-free, so at most one matches. */
     fun matchAt(data: CharSequence, index: Int): AiDefinition? {
         for (len in 2..4) {
