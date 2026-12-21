@@ -25,7 +25,9 @@ the number in front is the issue number. Estimates are rough.
 5. **Remaining linters (4 h).** `csumalpha`, `pieceoftotal`, `hyphen`, `latitude`, `longitude`,
    `iban`, `mediatype`, `packagetype`, `importeridx`, `posinseqslash`, `nozeroprefix`,
    `hasnondigit`, `couponcode`, `couponposoffer` and the rest, each checked against the GS1
-   reference linter behaviour, with tests.
+   reference linter behaviour, with tests. **Done:** all 20, compared with the GS1 Syntax Engine's
+   own linters (compiled from C) on about 47,000 generated values; 7,800 of them with the engine's
+   answers are kept as test data.
 
 ## Features
 
