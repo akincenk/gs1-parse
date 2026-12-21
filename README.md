@@ -51,10 +51,18 @@ It also helps when you are debugging a scanner setup: the CLI shows exactly wher
   Syntax Engine accepts; `999` only where the dictionary allows it (7030 to 7039).
 - Never throws on bad input. Every problem comes back with its position in the scan.
 
-Not done yet, and listed per element as `notChecked` so nothing passes silently: the less common
-linters (`csumalpha`, `pieceoftotal`, `latitude`, `iban`, ...). Company prefix position checks
-(`gcppos1`, `gcppos2`) need GS1's prefix allocation
-data and are skipped. See [ROADMAP.md](ROADMAP.md).
+- Every other content check the dictionary names: hours, minutes and seconds in (8008), the
+  minus sign of (4330)-(4333) temperatures, piece of total in (8006) and (8026), percent
+  encoding in the ship-to and return-to address AIs, GEO latitude and longitude in (4309),
+  package type codes in (7041), the IBAN check digits in (8007), the alphanumeric check pair of
+  (8013) GMN and (8014) MUDI, importer index in (7040), and the North American coupon fields in
+  (8110) and (8112). Each one gives the same pass or fail as the GS1 Syntax Engine linter of the
+  same name on about 47,000 generated values (see `tools/reference-linters`).
+
+Company prefix position checks (`gcppos1`, `gcppos2`) need GS1's prefix allocation data and are
+skipped. A linter name that this library does not know, for example from a newer dictionary
+loaded with `Gs1Dictionary.parse`, is listed per element as `notChecked`, so nothing passes
+silently. See [ROADMAP.md](ROADMAP.md).
 
 One limit no parser can fix: when a scanner drops the separator after a variable-length field,
 the next AI becomes part of that field. `10AB12` followed by `15270115` without GS reads as batch
@@ -132,8 +140,10 @@ if (r.isValid) {
 the GS1 Barcode Syntax Dictionary from
 [gs1/gs1-syntax-dictionary](https://github.com/gs1/gs1-syntax-dictionary) at commit `c63d8a1`,
 Copyright BWIPP project, Zint project and GS1 AISBL, licensed under the Apache License 2.0
-(copy next to the file). GS1 is a registered trademark of GS1 AISBL; this project is not
-affiliated with GS1.
+(copy next to the file). The ISO 3166 numeric and package type code lists in `Linters.kt`
+are taken from the linters of [gs1/gs1-syntax-engine](https://github.com/gs1/gs1-syntax-engine)
+at commit `3d1ed1d`, Copyright GS1 AISBL, Apache License 2.0. GS1 is a registered trademark of
+GS1 AISBL; this project is not affiliated with GS1.
 
 ## License
 
