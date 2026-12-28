@@ -404,4 +404,79 @@ class ParserTest {
         assertTrue(Gs1.parseItem(emptyList(), opts).isEmpty())
         assertTrue(Gs1.parseItem(listOf("(02)10614141000453"), opts.copy(checkAssociations = false)).single().isValid)
     }
+
+    /** Value of the last element, parsed without pairing rules. */
+    private fun value(s: String): Gs1Value? {
+        val r = Gs1.parse(s, opts.copy(checkAssociations = false))
+        assertTrue(r.isValid, r.errors.toString())
+        return r.elements.last().value
+    }
+
+    private fun error(s: String): String {
+        val r = Gs1.parse(s, opts.copy(checkAssociations = false))
+        assertNull(r.elements.last().value)
+        return r.errors.single().message
+    }
+
+    @Test
+    fun `harvest date or date range`() {
+        assertEquals(Gs1Value.Date(LocalDate.of(2026, 9, 1)), value("(7007)260901"))
+        assertEquals(Gs1Value.DateRange(LocalDate.of(2026, 12, 30), LocalDate.of(2027, 1, 2)), value("(7007)261230270102"))
+        assertEquals("(7007) end date 2026-08-31 must be after the start date 2026-09-01", error("(7007)260901260831"))
+        assertEquals("(7007) end date 2026-09-01 must be after the start date 2026-09-01", error("(7007)260901260901"))
+    }
+
+    @Test
+    fun `temperatures in hundredths of a degree`() {
+        // Both examples are from GS1 General Specifications 3.7.48.
+        assertEquals(Gs1Value.Decimal(BigDecimal("230.20"), "°F"), value("(4330)023020"))
+        assertEquals(Gs1Value.Decimal(BigDecimal("-2.50"), "°F"), value("(4332)000250-"))
+        assertEquals(Gs1Value.Decimal(BigDecimal("8.00"), "°C"), value("(4331)000800"))
+        assertEquals(Gs1Value.Decimal(BigDecimal("-18.00"), "°C"), value("(4333)001800-"))
+    }
+
+    @Test
+    fun `production time with optional minutes and seconds`() {
+        assertEquals(Gs1Value.DateTime(LocalDateTime.of(2026, 12, 18, 14, 0)), value("(8008)26121814"))
+        assertEquals(Gs1Value.DateTime(LocalDateTime.of(2026, 12, 18, 14, 30)), value("(8008)2612181430"))
+        assertEquals(Gs1Value.DateTime(LocalDateTime.of(2026, 12, 18, 14, 30, 5)), value("(8008)261218143005"))
+    }
+
+    @Test
+    fun `postal code and piece of total`() {
+        assertEquals(Gs1Value.PostalCode("124", "V6B1A1"), value("(421)124V6B1A1"))
+        assertEquals(Gs1Value.PieceOfTotal("19506000134359", 1, 2), value("(8026)195060001343590102"))
+        assertEquals(Gs1Value.PieceOfTotal("19506000134359", 2, 12), value("(8006)195060001343590212"))
+        // (422) and (423) also start with a country but carry no postal code.
+        assertEquals(Gs1Value.Text("124"), value("(422)124"))
+        assertEquals(Gs1Value.Text("124840"), value("(423)124840"))
+    }
+
+    @Test
+    fun `GEO position in degrees`() {
+        fun geo(lat: String, lon: String) = Gs1Value.GeoPoint(BigDecimal(lat), BigDecimal(lon))
+        // Example from GS1 General Specifications 7.13, both south and west.
+        assertEquals(geo("-62.0914152", "-58.4702029"), value("(4309)02790858483015297971"))
+        assertEquals(geo("49.2827000", "-123.1207000"), value("(4309)13928270002368793000"))
+        assertEquals(geo("0.0000000", "179.9999999"), value("(4309)09000000001799999999"))
+        assertEquals(geo("90.0000000", "-180.0000000"), value("(4309)18000000001800000000"))
+        assertEquals(geo("-90.0000000", "0.0000000"), value("(4309)00000000003600000000"))
+    }
+
+    @Test
+    fun `percent-encoded text is decoded, raw stays as scanned`() {
+        assertEquals(Gs1Value.Text("HARBOUR FOODS"), value("(4300)HARBOUR%20FOODS"))
+        // General Specifications 2.6.15: + stands for a space, so a real plus sign is %2B.
+        assertEquals(Gs1Value.Text("120 DOCK ST"), value("(4302)120+DOCK+ST"))
+        assertEquals(Gs1Value.Text("A+B 100%"), value("(4300)A%2BB+100%25"))
+        assertEquals(Gs1Value.Text("ŞİŞLİ 東京"), value("(4305)%C5%9E%C4%B0%c5%9eL%C4%B0+%E6%9D%B1%E4%BA%AC"))
+        assertEquals(Gs1Value.Text("MÜLLER"), value("(7253)M%C3%9CLLER"))
+        assertEquals("HARBOUR%20FOODS", parse("(00)106141410000000019(4300)HARBOUR%20FOODS")["4300"]?.raw)
+        // Latin-1 byte, cut-off character, overlong form.
+        for (bad in listOf("M%DCLLER", "TOKYO%E6%9D", "%C0%AF")) {
+            assertEquals("(4300) percent-encoded text is not valid UTF-8", error("(4300)$bad"))
+        }
+        // Percent signs and plus signs in other AIs are plain data.
+        assertEquals(Gs1Value.Text("A%20+B"), value("(10)A%20+B"))
+    }
 }

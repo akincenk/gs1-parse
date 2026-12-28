@@ -45,7 +45,11 @@ It also helps when you are debugging a scanner setup: the CLI shows exactly wher
   pairing rules off with `ParseOptions(checkAssociations = false)` or `--no-associations`.
 - Typed values: `Date` (century from the GS1 sliding window rule), `DateTime`, `Decimal` with
   unit for (31nn)-(36nn) measures and (39nn) amounts and prices, `Money` with currency for (391n)
-  and (393n), `Count` for (30) and (37), `Text` for everything else.
+  and (393n), `Count` for (30) and (37), `DateRange` for a harvest period (7007), temperatures
+  (4330)-(4333) as `Decimal` in °F or °C, `PostalCode` with country for (421), `PieceOfTotal` for
+  (8006) and (8026), `GeoPoint` in degrees for (4309), `Text` for everything else.
+- Decodes the percent-encoded address and name AIs, such as (4300) and (7253), as UTF-8: `%20` and
+  `+` are a space, as the General Specifications define. `raw` keeps the data as scanned.
 - Warns when a fixed-length AI that is not in the predefined-length table, such as (422), is not
   followed by a separator.
 - Checks ISO 3166 numeric country codes, such as (422) ORIGIN, against the 249 codes the GS1
@@ -108,6 +112,9 @@ The `--json` line prints one JSON object per scan:
 ```json
 {"valid":true,"elements":[{"ai":"415","title":"PAY TO","raw":"9520123456788","type":"text"},{"ai":"8020","title":"REF No.","raw":"1234567890","type":"text"},{"ai":"3912","title":"AMOUNT","raw":"1241999","type":"money","value":"19.99","currencyNumeric":"124","currency":"CAD"}],"errors":[],"warnings":[]}
 ```
+
+Text gets a `value` field only when decoding changed it, so `raw` is the text when `value` is missing.
+Characters outside ASCII are written as `\u` escapes.
 
 With `--item` it prints one object per item, `{"valid":true,"scans":[...]}`, with the objects above
 in `scans`.

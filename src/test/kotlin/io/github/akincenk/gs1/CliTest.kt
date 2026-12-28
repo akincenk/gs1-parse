@@ -191,4 +191,39 @@ class CliTest {
             Regex("(?m)^  error at \\d+: (.*)$").findAll(r.out).map { it.groupValues[1] }.toList(),
         )
     }
+
+    @Test
+    fun `typed values of multi-part AIs in text and json`() {
+        val scan = "(421)124V6B1A1(4300)CAF%C3%89+7(4309)13928270002368793000(4333)001800-(7007)260901260903(8026)195060001343590102"
+        val text = run("--no-associations", scan)
+        assertEquals(0, text.code, text.out)
+        assertEquals(
+            listOf(
+                "(421) SHIP TO POST: V6B1A1 (country 124)",
+                "(4300) SHIP TO COMP: CAFÉ 7",
+                "(4309) SHIP TO GEO: 49.2827000, -123.1207000",
+                "(4333) MIN TEMP C.: -18.00 °C",
+                "(7007) HARVEST DATE: 2026-09-01 to 2026-09-03",
+                "(8026) ITIP CONTENT: 19506000134359, piece 1 of 2",
+            ),
+            text.out.lines().filter { it.startsWith("  (") }.map { it.trim() },
+        )
+        val json = run("--json", "--no-associations", scan).out
+        for (part in listOf(
+            """"raw":"124V6B1A1","type":"postal","countryNumeric":"124","postalCode":"V6B1A1"}""",
+            """"raw":"CAF%C3%89+7","type":"text","value":"CAF\u00c9 7"}""",
+            """"type":"geo","latitude":"49.2827000","longitude":"-123.1207000"}""",
+            """"type":"decimal","value":"-18.00","unit":"\u00b0C"}""",
+            """"type":"daterange","start":"2026-09-01","end":"2026-09-03"}""",
+            """"type":"piece","gtin":"19506000134359","piece":1,"total":2}""",
+        )) assertTrue(part in json, "$part\nnot in\n$json")
+    }
+
+    @Test
+    fun `decoded control characters do not reach the terminal`() {
+        // ESC, line feed and the one-character CSI (U+009B).
+        val r = run("--no-associations", "(4300)A%1B[31mB%0AC%C2%9BD".replace("[", "%5B"))
+        assertEquals(0, r.code, r.out)
+        assertTrue("(4300) SHIP TO COMP: A<0x1B>[31mB<0x0A>C<0x9B>D\n" in r.out, r.out)
+    }
 }

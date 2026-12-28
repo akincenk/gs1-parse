@@ -128,19 +128,24 @@ private fun printText(scan: String, r: Gs1Result, out: PrintStream) {
 }
 
 private fun describe(v: Gs1Value): String = when (v) {
-    is Gs1Value.Text -> v.text
+    // Percent-decoded text can hold control characters, which must not reach the terminal.
+    is Gs1Value.Text -> visible(v.text)
     is Gs1Value.Date -> if (v.dayOmitted) "${v.date} (no day given, end of month)" else v.date.toString()
     is Gs1Value.DateTime -> v.dateTime.toString()
+    is Gs1Value.DateRange -> "${v.start} to ${v.end}"
     is Gs1Value.Count -> v.count.toString()
     is Gs1Value.Decimal -> listOfNotNull(v.value.toPlainString(), v.unit).joinToString(" ")
     is Gs1Value.Money -> "${v.amount.toPlainString()} ${v.currency?.currencyCode ?: v.currencyCode}"
+    is Gs1Value.PostalCode -> "${v.postalCode} (country ${v.countryCode})"
+    is Gs1Value.PieceOfTotal -> "${v.gtin}, piece ${v.piece} of ${v.total}"
+    is Gs1Value.GeoPoint -> "${v.latitude.toPlainString()}, ${v.longitude.toPlainString()}"
 }
 
 /** Shows control characters, so a GS in the input is visible as <GS>. */
 private fun visible(s: String) = buildString {
     for (c in s) when {
         c == Gs1.GS -> append("<GS>")
-        c < ' ' || c == '\u007F' -> append("<0x%02X>".format(c.code))
+        c.isISOControl() -> append("<0x%02X>".format(c.code))
         else -> append(c)
     }
 }
@@ -153,7 +158,7 @@ internal fun toJson(r: Gs1Result): String = buildString {
         append("{\"ai\":").append(str(e.ai))
         append(",\"title\":").append(str(e.title))
         append(",\"raw\":").append(str(e.raw))
-        e.value?.let { appendValue(it) }
+        e.value?.let { appendValue(it, e.raw) }
         if (e.notChecked.isNotEmpty()) append(",\"notChecked\":[").append(e.notChecked.joinToString(",") { str(it) }).append(']')
         append('}')
     }
@@ -162,12 +167,17 @@ internal fun toJson(r: Gs1Result): String = buildString {
     append('}')
 }
 
-private fun StringBuilder.appendValue(v: Gs1Value) {
+private fun StringBuilder.appendValue(v: Gs1Value, raw: String) {
     when (v) {
-        is Gs1Value.Text -> append(",\"type\":\"text\"")
+        is Gs1Value.Text -> {
+            append(",\"type\":\"text\"")
+            if (v.text != raw) append(",\"value\":").append(str(v.text))
+        }
         is Gs1Value.Date -> append(",\"type\":\"date\",\"value\":").append(str(v.date.toString()))
             .append(",\"dayOmitted\":").append(v.dayOmitted)
         is Gs1Value.DateTime -> append(",\"type\":\"datetime\",\"value\":").append(str(v.dateTime.toString()))
+        is Gs1Value.DateRange -> append(",\"type\":\"daterange\",\"start\":").append(str(v.start.toString()))
+            .append(",\"end\":").append(str(v.end.toString()))
         is Gs1Value.Count -> append(",\"type\":\"count\",\"value\":").append(v.count)
         // Decimals as strings so trailing zeros and precision survive any JSON reader.
         is Gs1Value.Decimal -> {
@@ -179,6 +189,12 @@ private fun StringBuilder.appendValue(v: Gs1Value) {
             append(",\"currencyNumeric\":").append(str(v.currencyCode))
             v.currency?.let { append(",\"currency\":").append(str(it.currencyCode)) }
         }
+        is Gs1Value.PostalCode -> append(",\"type\":\"postal\",\"countryNumeric\":").append(str(v.countryCode))
+            .append(",\"postalCode\":").append(str(v.postalCode))
+        is Gs1Value.PieceOfTotal -> append(",\"type\":\"piece\",\"gtin\":").append(str(v.gtin))
+            .append(",\"piece\":").append(v.piece).append(",\"total\":").append(v.total)
+        is Gs1Value.GeoPoint -> append(",\"type\":\"geo\",\"latitude\":").append(str(v.latitude.toPlainString()))
+            .append(",\"longitude\":").append(str(v.longitude.toPlainString()))
     }
 }
 
@@ -194,7 +210,8 @@ private fun str(s: String) = buildString {
         '\n' -> append("\\n")
         '\r' -> append("\\r")
         '\t' -> append("\\t")
-        else -> if (c < ' ') append("\\u%04x".format(c.code)) else append(c)
+        // ASCII only, so the output does not depend on the terminal's encoding.
+        else -> if (c < ' ' || c > '~') append("\\u%04x".format(c.code)) else append(c)
     }
     append('"')
 }

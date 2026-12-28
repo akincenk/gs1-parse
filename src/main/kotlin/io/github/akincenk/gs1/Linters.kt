@@ -168,7 +168,7 @@ internal object Linters {
         else -> null
     }
 
-    /** GS1 GEO values are offset so they never go below zero: latitude + 90, longitude + 180, times 10^7. */
+    /** GS1 GEO values never go below zero: latitude + 90 and (longitude + 360) mod 360, times 10^7. */
     private fun coordinate(v: String, name: String, max: Long): String? = when {
         v.length != 10 || v.any { it !in '0'..'9' } -> "$name must be 10 digits"
         v.toLong() > max -> "$name $v is above $max"
