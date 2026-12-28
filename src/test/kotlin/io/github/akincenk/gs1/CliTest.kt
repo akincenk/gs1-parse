@@ -130,4 +130,65 @@ class CliTest {
         val r = run("--json", "10A" + Gs1.GS + "\u0001")
         assertTrue("\\u0001" in r.out, r.out)
     }
+
+    @Test
+    fun `item mode reads barcodes up to a blank line as one item`() {
+        val sscc = "(00)106141410000000019"
+        val content = "(02)10614141000453(37)48"
+        val r = run("--item", stdin = listOf("", sscc, content, "", "", content))
+        assertEquals(1, r.code)
+        assertEquals(
+            """
+            item 1 (scans: 2): valid
+            scan: (00)106141410000000019
+              (00) SSCC: 106141410000000019
+              valid
+            scan: (02)10614141000453(37)48
+              (02) CONTENT: 10614141000453
+              (37) COUNT: 48
+              valid
+
+            item 2 (scans: 1): INVALID
+            scan: (02)10614141000453(37)48
+              (02) CONTENT: 10614141000453
+              (37) COUNT: 48
+              error at 22: (37) needs one of (00)+(02), (00)+(8026) in the same data
+              INVALID
+            """.trimIndent() + "\n",
+            r.out,
+        )
+        // Scans given as arguments are one item; without --item each stands alone.
+        assertEquals(0, run("--item", sscc, content).code)
+        assertEquals(1, run(sscc, content).code)
+    }
+
+    @Test
+    fun `item mode prints one json object per item`() {
+        val r = run("--item", "--json", "(01)09506000134352", "(10)A")
+        assertEquals(0, r.code)
+        assertEquals(
+            """{"valid":true,"scans":[""" +
+                """{"valid":true,"elements":[{"ai":"01","title":"GTIN","raw":"09506000134352","type":"text"}],"errors":[],"warnings":[]},""" +
+                """{"valid":true,"elements":[{"ai":"10","title":"BATCH/LOT","raw":"A","type":"text"}],"errors":[],"warnings":[]}""" +
+                "]}\n",
+            r.out,
+        )
+    }
+
+    @Test
+    fun `pallet label example has two good and two bad pallets`() {
+        val r = run("--item", stdin = java.io.File("examples/pallet-labels.txt").readLines())
+        assertEquals(1, r.code)
+        assertEquals(
+            listOf("item 1 (scans: 2): valid", "item 2 (scans: 3): valid", "item 3 (scans: 1): INVALID", "item 4 (scans: 3): INVALID"),
+            r.out.lines().filter { it.startsWith("item ") },
+        )
+        assertEquals(
+            listOf(
+                "(37) needs one of (00)+(02), (00)+(8026) in the same data",
+                "(10) appears more than once with different values",
+            ),
+            Regex("(?m)^  error at \\d+: (.*)$").findAll(r.out).map { it.groupValues[1] }.toList(),
+        )
+    }
 }

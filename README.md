@@ -39,9 +39,10 @@ It also helps when you are debugging a scanner setup: the CLI shows exactly wher
   currency codes, ISO 3166 alpha-2 country codes, yes/no and non-zero flags, maximum lengths,
   character sets 82 and 39, the same AI twice with different values.
 - Checks the pairing rules from the dictionary: (02) needs (37), (10) needs a GTIN, (01) must
-  not appear with (02), and so on. GS1 applies these to all barcodes on an item together, so
-  when you parse one barcode of several, turn them off with `ParseOptions(checkAssociations = false)`
-  or `--no-associations`.
+  not appear with (02), and so on. GS1 applies these to all barcodes on an item together:
+  `Gs1.parseItem` (`--item` in the CLI) checks them over all scans of one item, and also that an
+  AI has the same value in each of them. When you only have one barcode of several, turn the
+  pairing rules off with `ParseOptions(checkAssociations = false)` or `--no-associations`.
 - Typed values: `Date` (century from the GS1 sliding window rule), `DateTime`, `Decimal` with
   unit for (31nn)-(36nn) measures and (39nn) amounts and prices, `Money` with currency for (391n)
   and (393n), `Count` for (30) and (37), `Text` for everything else.
@@ -91,6 +92,8 @@ Parse one or more scans, or pipe a scan log, one scan per line:
 ```sh
 gs1-parse "]C10109506000134352" "(00)106141411234567897"
 gs1-parse --today 2026-11-21 < examples/receiving-dock-scans.txt
+gs1-parse --item "(00)106141410000000019" "(02)10614141000453(37)48"   # two barcodes on one pallet label
+gs1-parse --item < examples/pallet-labels.txt   # a blank line ends an item
 gs1-parse --json "(415)9520123456788(8020)1234567890(3912)1241999"   # payment slip: pay to, reference, amount
 gs1-parse --sep '^' '010950600013435210AB12^17280531'  # scanner sends ^ for FNC1
 gs1-parse --sep '{GS}' '010950600013435210AB12{GS}17280531'  # scanner sends a text marker
@@ -106,6 +109,9 @@ The `--json` line prints one JSON object per scan:
 {"valid":true,"elements":[{"ai":"415","title":"PAY TO","raw":"9520123456788","type":"text"},{"ai":"8020","title":"REF No.","raw":"1234567890","type":"text"},{"ai":"3912","title":"AMOUNT","raw":"1241999","type":"money","value":"19.99","currencyNumeric":"124","currency":"CAD"}],"errors":[],"warnings":[]}
 ```
 
+With `--item` it prints one object per item, `{"valid":true,"scans":[...]}`, with the objects above
+in `scans`.
+
 Exit status is 0 when every scan is valid, 1 when at least one is not, 2 for usage errors.
 
 As a library (not published to a repository yet, see the roadmap; build the jar with
@@ -119,6 +125,13 @@ if (r.isValid) {
 } else {
     r.errors.forEach { println("${it.position}: ${it.message}") }
 }
+```
+
+When an item has several barcodes, parse them together. You get one result per scan:
+
+```kotlin
+val label = Gs1.parseItem(listOf("(00)106141410000000019", "(02)10614141000453(37)48"))
+val ok = label.all { it.isValid }                          // true, (37) finds its (00) in the other scan
 ```
 
 `ParseOptions(today = ...)` fixes the reference date for two-digit years, which keeps tests stable.

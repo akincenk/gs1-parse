@@ -13,7 +13,9 @@ or the bracketed form "(01)09506000134352(17)261231(10)AB12".
 With no DATA, reads one scan per line from standard input.
 
 Options:
-  --json         print one JSON object per scan
+  --json         print one JSON object per scan, or per item with --item
+  --item         the scans are the barcodes of one item: check AI pairings over all
+                 of them together. In standard input a blank line ends an item.
   --sep S        treat S as the separator, for scanners that do not send GS:
                  a character such as ^ or a marker such as {GS}
   --today DATE   reference date (YYYY-MM-DD) for two-digit years, default today
@@ -32,6 +34,7 @@ fun main(args: Array<String>) {
 /** Runs the command line tool and returns the exit status. Separated from [main] for tests. */
 fun runCli(args: List<String>, stdin: Sequence<String>, out: PrintStream, err: PrintStream): Int {
     var json = false
+    var byItem = false
     var options = ParseOptions()
     val inputs = mutableListOf<String>()
 
@@ -43,6 +46,7 @@ fun runCli(args: List<String>, stdin: Sequence<String>, out: PrintStream, err: P
                 return 0
             }
             "--json" -> json = true
+            "--item" -> byItem = true
             "--no-associations" -> options = options.copy(checkAssociations = false)
             "--sep", "--today" -> {
                 val v = args.getOrNull(++i) ?: return usage(err, "$a needs a value")
@@ -70,21 +74,39 @@ fun runCli(args: List<String>, stdin: Sequence<String>, out: PrintStream, err: P
         i++
     }
 
-    val scans = if (inputs.isEmpty()) stdin.filter { it.isNotBlank() } else inputs.asSequence()
+    val items = when {
+        !byItem -> (if (inputs.isEmpty()) stdin.filter { it.isNotBlank() } else inputs.asSequence()).map { listOf(it) }
+        inputs.isEmpty() -> splitItems(stdin)
+        else -> sequenceOf(inputs)
+    }
     var allValid = true
-    var first = true
-    for (scan in scans) {
-        val result = Gs1.parse(scan, options)
-        allValid = allValid && result.isValid
+    items.forEachIndexed { index, scans ->
+        val results = Gs1.parseItem(scans, options)
+        val valid = results.all { it.isValid }
+        allValid = allValid && valid
         if (json) {
-            out.println(toJson(result))
+            out.println(if (byItem) results.joinToString(",", "{\"valid\":$valid,\"scans\":[", "]}") { toJson(it) } else toJson(results.single()))
         } else {
-            if (!first) out.println()
-            printText(scan, result, out)
+            if (index > 0) out.println()
+            if (byItem) out.println("item ${index + 1} (scans: ${scans.size}): ${if (valid) "valid" else "INVALID"}")
+            scans.zip(results).forEach { (scan, result) -> printText(scan, result, out) }
         }
-        first = false
     }
     return if (allValid) 0 else 1
+}
+
+/** Groups lines into items; one or more blank lines end an item. */
+private fun splitItems(lines: Sequence<String>): Sequence<List<String>> = sequence {
+    var item = mutableListOf<String>()
+    for (line in lines) {
+        if (line.isNotBlank()) {
+            item += line
+        } else if (item.isNotEmpty()) {
+            yield(item)
+            item = mutableListOf()
+        }
+    }
+    if (item.isNotEmpty()) yield(item)
 }
 
 private fun usage(err: PrintStream, message: String): Int {

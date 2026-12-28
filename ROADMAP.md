@@ -44,6 +44,10 @@ the number in front is the issue number. Estimates are rough.
 10. **CSV output in the CLI (1.5 h).** `--csv` writes one row per element (scan number, AI,
     title, raw, typed value, errors) for scan logs that go into a spreadsheet.
 
+17. **Pairing rules across the barcodes of one item (2 h).** GS1 applies pairings to all barcodes on
+    a physical item, so a pallet label with the SSCC in one barcode and content and count in another
+    was reported as invalid. **Done:** `Gs1.parseItem` and `--item` in the CLI.
+
 ## Quality and release
 
 11. **Property-based tests (2 h).** Generate random valid element strings from the dictionary,
