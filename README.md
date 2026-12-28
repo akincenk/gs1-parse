@@ -43,6 +43,8 @@ It also helps when you are debugging a scanner setup: the CLI shows exactly wher
   `Gs1.parseItem` (`--item` in the CLI) checks them over all scans of one item, and also that an
   AI has the same value in each of them. When you only have one barcode of several, turn the
   pairing rules off with `ParseOptions(checkAssociations = false)` or `--no-associations`.
+  EAN/UPC and ITF-14 barcodes carry a GTIN without an AI and are not recognized; pass such a scan
+  as `(01)` and the GTIN padded to 14 digits.
 - Typed values: `Date` (century from the GS1 sliding window rule), `DateTime`, `Decimal` with
   unit for (31nn)-(36nn) measures and (39nn) amounts and prices, `Money` with currency for (391n)
   and (393n), `Count` for (30) and (37), `DateRange` for a harvest period (7007), temperatures

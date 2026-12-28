@@ -479,4 +479,14 @@ class ParserTest {
         // Percent signs and plus signs in other AIs are plain data.
         assertEquals(Gs1Value.Text("A%20+B"), value("(10)A%20+B"))
     }
+
+    @Test
+    fun `repeated values are compared decoded and only when readable`() {
+        val sscc = "(00)106141410000000019"
+        assertTrue(Gs1.parseItem(listOf("$sscc(4300)A%20B%c3%a9", "$sscc(4300)A+B%C3%A9"), opts).all { it.isValid })
+        assertFalse(Gs1.parseItem(listOf("$sscc(4300)A%20B", "$sscc(4300)A%2BB"), opts).all { it.isValid })
+        // The first scan has a wrong check digit; the good second one is not blamed for it.
+        val r = Gs1.parseItem(listOf("(01)09506000134353", "(01)09506000134352(10)A"), opts)
+        assertEquals(listOf("(01) check digit is 3, expected 2"), r.flatMap { it.errors }.map { it.message })
+    }
 }
