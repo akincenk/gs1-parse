@@ -14,8 +14,18 @@ The case label with content (02) and count (37) is reported as invalid: in the G
 Each line is checked on its own, so use `--no-associations` for a log where one item's barcodes
 are on separate lines.
 
+`outbound-labels.txt` is a made-up set of 18 outbound labels in bracketed form, written to hit
+the less common checks: a pallet with ship-to address and GEO position, chilled and frozen
+pallets with temperatures, a sofa shipped in two boxes, production time, package type, an
+invoice with an IBAN (the usual documentation example), a GMN, a roll of labels with its winding
+direction and an importer index. Nine labels have one planted mistake each: a `+` sign on a
+temperature, piece 3 of 2, hour 25, package type `PLT`, an IBAN with one digit changed, a wrong
+check pair, winding direction 5, a `!` importer index and a broken `%` sequence. All nine are
+reported and the other nine labels are valid.
+
 ```sh
 gs1-parse --today 2026-11-21 < examples/receiving-dock-scans.txt
 gs1-parse --json --today 2026-11-21 < examples/receiving-dock-scans.txt
 gs1-parse --no-associations --today 2026-11-21 < examples/receiving-dock-scans.txt
+gs1-parse --today 2026-12-21 < examples/outbound-labels.txt
 ```

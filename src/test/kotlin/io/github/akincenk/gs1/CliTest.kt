@@ -35,6 +35,31 @@ class CliTest {
     }
 
     @Test
+    fun `outbound label example finds each planted error`() {
+        val scans = java.io.File("examples/outbound-labels.txt").readLines()
+        val r = run(stdin = scans)
+        assertEquals(1, r.code)
+        assertEquals(18, Regex("(?m)^scan: ").findAll(r.out).count())
+        assertEquals(9, Regex("(?m)^  valid$").findAll(r.out).count())
+        val errors = Regex("(?m)^  error at \\d+: (.*)$").findAll(r.out).map { it.groupValues[1] }.toList()
+        assertEquals(
+            listOf(
+                "(4331) sign must be '-' (below zero) or left out",
+                "(8026) piece 03 is more than the total 02",
+                "(8008) hour 25 is not 00-23",
+                "(7041) PLT is not a package type code (UN/ECE Recommendation 21 plus GS1 codes)",
+                "(8007) IBAN check digits 89 do not match the rest of the IBAN",
+                "(8013) check pair is ZZ, expected Y6",
+                "(8001) winding direction must be 0, 1 or 9",
+                "(7040) importer index '!' must be one letter, digit, '-' or '_'",
+                "(4300) '%' at character 8 must be followed by two hex digits, such as %20 for a space",
+            ),
+            errors,
+        )
+        assertTrue("not checked" !in r.out)
+    }
+
+    @Test
     fun `invalid scan exits 1 and says why`() {
         val r = run("(01)09506000134353")
         assertEquals(1, r.code)
