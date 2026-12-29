@@ -40,7 +40,8 @@ the number in front is the issue number. Estimates are rough.
    indicator digit and detect variable measure items (indicator 9).
 9. **Typed values for multi-part AIs (2 h).** Date ranges (7007), temperatures with sign
    (4330-4333), date and time with optional minutes and seconds (8008), postal code with country
-   (421), piece of total (8026).
+   (421), piece of total (8026). **Done**, together with (4309) GEO positions in degrees and the
+   decoded text of the percent-encoded address AIs.
 10. **CSV output in the CLI (1.5 h).** `--csv` writes one row per element (scan number, AI,
     title, raw, typed value, errors) for scan logs that go into a spreadsheet.
 

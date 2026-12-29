@@ -151,7 +151,10 @@ object Gs1 {
         return out.toString() to origin.toIntArray()
     }
 
-    private class Piece(val position: Int, val def: AiDefinition, val raw: String)
+    private class Piece(val position: Int, val def: AiDefinition, val raw: String) {
+        /** Set by [validate]; stays null when the data failed a check. */
+        var value: Gs1Value? = null
+    }
 
     private fun splitRaw(
         data: String,
@@ -307,12 +310,16 @@ object Gs1 {
         } else {
             null
         }
+        piece.value = value
         return Gs1Element(def.ai, def.title, raw, value, notChecked)
     }
 
     private fun checkDuplicates(pieces: List<Piece>, report: (Piece, String) -> Unit) {
-        pieces.groupBy { it.def.ai }.forEach { (ai, same) ->
-            same.firstOrNull { it.raw != same[0].raw }
+        // Data that failed its own check already has an error and says nothing about the other occurrences.
+        // Text is compared decoded: "A+B" and "A%20B" are the same address.
+        fun Piece.data() = (value as? Gs1Value.Text)?.text ?: raw
+        pieces.filter { it.value != null }.groupBy { it.def.ai }.forEach { (ai, same) ->
+            same.firstOrNull { it.data() != same[0].data() }
                 ?.let { report(it, "($ai) appears more than once with different values") }
         }
     }
