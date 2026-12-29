@@ -11,8 +11,12 @@ The GS separators in the file are real ASCII 29 characters. `cat -v` shows them 
 
 The case label with content (02) and count (37) is reported as invalid: in the GS1 rules (02) needs
 (37), and (37) needs the pallet's SSCC (00). On a real label the SSCC is a separate barcode.
-Each line is checked on its own, so use `--no-associations` for a log where one item's barcodes
-are on separate lines.
+Each line is checked on its own, so use `--no-associations` for a log like this one, or `--item`
+when the log has a blank line between items.
+
+`pallet-labels.txt` is a made-up log of four pallets with a blank line between them, for `--item`.
+The first two are correct: SSCC in one barcode, content, count and batch in another. The third has no
+barcode with the SSCC, and the batch number on the two sides of the fourth is not the same.
 
 `outbound-labels.txt` is a made-up set of 18 outbound labels in bracketed form, written to hit
 the less common checks: a pallet with ship-to address and GEO position, chilled and frozen
@@ -27,5 +31,6 @@ reported and the other nine labels are valid.
 gs1-parse --today 2026-11-21 < examples/receiving-dock-scans.txt
 gs1-parse --json --today 2026-11-21 < examples/receiving-dock-scans.txt
 gs1-parse --no-associations --today 2026-11-21 < examples/receiving-dock-scans.txt
+gs1-parse --item --today 2026-12-28 < examples/pallet-labels.txt
 gs1-parse --today 2026-12-21 < examples/outbound-labels.txt
 ```

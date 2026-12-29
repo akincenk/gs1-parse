@@ -360,4 +360,48 @@ class ParserTest {
     fun `pairings are not checked when the scan already has an error`() {
         assertEquals("(17) month 13 is not 01-12", parse("17261301").errors.single().message)
     }
+
+    @Test
+    fun `pairings are checked over all barcodes of an item`() {
+        val sscc = "]C100106141410000000019"
+        val content = "]C1" + "0210614141000453" + "3748" + gs + "15270115" + "10Y2611A"
+        // On its own (37) needs the SSCC (00), which is in the other barcode of the pallet label.
+        assertFalse(parse(content).isValid)
+        val item = Gs1.parseItem(listOf(sscc, content), opts)
+        assertTrue(item.all { it.isValid }, item.toString())
+        assertEquals(listOf(listOf("00"), listOf("02", "37", "15", "10")), item.map { r -> r.elements.map { it.ai } })
+        // The order of the scans does not matter.
+        assertTrue(Gs1.parseItem(listOf(content, sscc), opts).all { it.isValid })
+    }
+
+    @Test
+    fun `item errors are listed in the scan that holds the AI`() {
+        val o = opts.copy(separator = "{GS}")
+        val missing = Gs1.parseItem(listOf("(00)106141410000000019", "]C110Y2611A{GS}0210614141000453"), o)
+        assertTrue(missing[0].isValid)
+        // "]C1" + "10Y2611A" + "{GS}" + "02" puts the content GTIN at input index 17.
+        assertEquals(listOf(Gs1Issue(17, "02", "(02) needs (37) in the same data")), missing[1].errors)
+
+        val excluded = Gs1.parseItem(listOf("(01)09506000134352", "(255)5412345000150"), opts)
+        assertEquals("(01) must not appear together with (255)", excluded[0].errors.single().message)
+        assertTrue(excluded[1].isValid)
+    }
+
+    @Test
+    fun `an AI has one value on the whole item`() {
+        val gtin = "(01)09506000134352"
+        val r = Gs1.parseItem(listOf("$gtin(10)A", "$gtin(10)A", "$gtin(10)B"), opts)
+        assertEquals(listOf(0, 0, 1), r.map { it.errors.size })
+        assertEquals(Gs1Issue(22, "10", "(10) appears more than once with different values"), r[2].errors.single())
+        assertTrue(Gs1.parseItem(listOf(gtin, gtin), opts).all { it.isValid })
+    }
+
+    @Test
+    fun `item pairings wait until every scan is readable`() {
+        val r = Gs1.parseItem(listOf("(02)10614141000453", "]C0PALLET-7"), opts)
+        assertTrue(r[0].isValid)
+        assertEquals("symbology identifier ]C0 does not mark GS1 data", r[1].errors.single().message)
+        assertTrue(Gs1.parseItem(emptyList(), opts).isEmpty())
+        assertTrue(Gs1.parseItem(listOf("(02)10614141000453"), opts.copy(checkAssociations = false)).single().isValid)
+    }
 }

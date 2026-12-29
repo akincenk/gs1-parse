@@ -39,7 +39,8 @@ data class ParseOptions(
     val dictionary: Gs1Dictionary = Gs1Dictionary.bundled,
     /**
      * Check the dictionary's AI pairings (`req=`, `ex=`), e.g. (02) needs (37). GS1 applies them to all
-     * barcodes on an item together, so turn this off when a scan is only one of several on the item.
+     * barcodes on an item together: use [Gs1.parseItem] when you have all of them, and turn this off
+     * when a scan is only one of several on the item.
      */
     val checkAssociations: Boolean = true,
 )
@@ -58,8 +59,43 @@ object Gs1 {
      * or the bracketed form `(01)09506000134352(17)261231(10)AB12`.
      * Never throws for bad input; problems are returned in [Gs1Result.errors].
      */
-    fun parse(input: String, options: ParseOptions = ParseOptions()): Gs1Result {
+    fun parse(input: String, options: ParseOptions = ParseOptions()): Gs1Result = parseItem(listOf(input), options).single()
+
+    /**
+     * Parses all barcodes of one physical item, for example the SSCC (00) and the content (02) + (37)
+     * barcodes of a pallet label, and returns one result per scan, in order. Pairing rules and the rule
+     * that an AI has one value apply to the item as a whole (GS1 General Specifications, section 4.13);
+     * such an error is listed in the scan that holds the AI it names. The item is valid when every result is.
+     */
+    fun parseItem(scans: List<String>, options: ParseOptions = ParseOptions()): List<Gs1Result> {
         require(options.separator.isNotEmpty()) { "separator must not be empty" }
+        val read = scans.map { readScan(it, options) }
+        val pieces = read.flatMap { it.pieces }
+        fun report(piece: Piece, message: String) {
+            read.first { piece in it.pieces }.errors += Gs1Issue(piece.position, piece.def.ai, message)
+        }
+        checkDuplicates(pieces, ::report)
+        // Pairings only make sense when every element was read; a broken scan already has its error.
+        if (options.checkAssociations && read.all { it.errors.isEmpty() }) checkAssociations(pieces, ::report)
+        return read.map { it.toResult() }
+    }
+
+    /** One scan after splitting and checking each element. Positions refer to the data without prefix and markers. */
+    private class Scan(
+        val pieces: List<Piece>,
+        val elements: List<Gs1Element>,
+        val errors: MutableList<Gs1Issue>,
+        val warnings: List<Gs1Issue>,
+        val prefix: Int = 0,
+        /** origin[i] is where character i of the data came from in the input, after a marker is replaced. */
+        val origin: IntArray? = null,
+    ) {
+        fun toResult() = Gs1Result(elements, errors.map { it.toInput() }, warnings.map { it.toInput() })
+
+        private fun Gs1Issue.toInput() = copy(position = prefix + (origin?.getOrNull(position) ?: position))
+    }
+
+    private fun readScan(input: String, options: ParseOptions): Scan {
         val errors = mutableListOf<Gs1Issue>()
         val warnings = mutableListOf<Gs1Issue>()
 
@@ -69,17 +105,16 @@ object Gs1 {
             val id = data.take(3)
             if (id !in GS1_SYMBOLOGY_IDS) {
                 errors += Gs1Issue(0, null, "symbology identifier $id does not mark GS1 data")
-                return Gs1Result(emptyList(), errors, warnings)
+                return Scan(emptyList(), emptyList(), errors, warnings)
             }
             data = data.substring(3)
             prefix = 3
         }
         if (data.isEmpty()) {
             errors += Gs1Issue(0, null, "no data")
-            return Gs1Result(emptyList(), errors, warnings)
+            return Scan(emptyList(), emptyList(), errors, warnings)
         }
 
-        // origin[i] is where character i of data came from in the input, after a marker is replaced.
         var origin: IntArray? = null
         val pieces = if (data.startsWith("(")) {
             splitBracketed(data, options.dictionary, errors)
@@ -93,12 +128,7 @@ object Gs1 {
         }
 
         val elements = pieces.map { validate(it, options.today, errors) }
-        checkDuplicates(pieces, errors)
-        // Pairings only make sense when every element was read; a broken scan already has its error.
-        if (options.checkAssociations && errors.isEmpty()) checkAssociations(pieces, errors)
-        if (prefix == 0 && origin == null) return Gs1Result(elements, errors, warnings)
-        fun Gs1Issue.toInput() = copy(position = prefix + (origin?.getOrNull(position) ?: position))
-        return Gs1Result(elements, errors.map { it.toInput() }, warnings.map { it.toInput() })
+        return Scan(pieces, elements, errors, warnings, prefix, origin)
     }
 
     /** Replaces every [marker] with GS; the array maps each output index (and the end) to its input index. */
@@ -280,11 +310,10 @@ object Gs1 {
         return Gs1Element(def.ai, def.title, raw, value, notChecked)
     }
 
-    private fun checkDuplicates(pieces: List<Piece>, errors: MutableList<Gs1Issue>) {
+    private fun checkDuplicates(pieces: List<Piece>, report: (Piece, String) -> Unit) {
         pieces.groupBy { it.def.ai }.forEach { (ai, same) ->
-            if (same.map { it.raw }.distinct().size > 1) {
-                errors += Gs1Issue(same[1].position, ai, "($ai) appears more than once with different values")
-            }
+            same.firstOrNull { it.raw != same[0].raw }
+                ?.let { report(it, "($ai) appears more than once with different values") }
         }
     }
 
@@ -294,7 +323,7 @@ object Gs1 {
      * Each `req=` attribute must hold on its own. `n` in a pattern matches one digit, and an AI never
      * matches itself, so (3940) with ex=394n only conflicts with another (394n).
      */
-    private fun checkAssociations(pieces: List<Piece>, errors: MutableList<Gs1Issue>) {
+    private fun checkAssociations(pieces: List<Piece>, report: (Piece, String) -> Unit) {
         val present = pieces.map { it.def.ai }.distinct()
         fun found(pattern: String, self: String) = present.firstOrNull { ai ->
             ai != self && ai.length == pattern.length &&
@@ -310,13 +339,13 @@ object Gs1 {
                     if (groups.none { g -> g.all { found(it, ai) != null } }) {
                         val shown = groups.map { g -> g.joinToString("+") { "($it)" } }
                         val needs = if (shown.size == 1) shown[0] else "one of " + shown.joinToString(", ")
-                        errors += Gs1Issue(piece.position, ai, "($ai) needs $needs in the same data")
+                        report(piece, "($ai) needs $needs in the same data")
                     }
                 } else if (attr.startsWith("ex=")) {
                     for (pattern in list) {
                         val other = found(pattern, ai) ?: continue
                         if (reportedPairs.add(setOf(ai, other))) {
-                            errors += Gs1Issue(piece.position, ai, "($ai) must not appear together with ($other)")
+                            report(piece, "($ai) must not appear together with ($other)")
                         }
                     }
                 }
