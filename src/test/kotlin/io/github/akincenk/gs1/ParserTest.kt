@@ -232,6 +232,24 @@ class ParserTest {
     }
 
     @Test
+    fun `positions count the backslash of an escaped bracket`() {
+        fun position(input: String) = parse(input).errors.single().position
+        assertEquals(26, position("""(01)09506000134352(10)A\(B^C"""))
+        assertEquals(31, position("""]C1(01)09506000134352(10)\(A\(B^"""))
+        // The length error points just past the 20 characters that fit.
+        assertEquals(43, position("""(01)09506000134352(10)\(2345678901234567890X"""))
+        assertEquals(24, position("(01)09506000134352(10)AB^"))
+    }
+
+    @Test
+    fun `unit with a bracket inside`() {
+        for ((ai, unit) in mapOf("3600" to "qt (US)", "3620" to "qt (US)", "3630" to "gal (US)", "3103" to "kg")) {
+            val r = Gs1.parse("($ai)001234", opts.copy(checkAssociations = false))
+            assertEquals(unit, (r[ai]?.value as Gs1Value.Decimal).unit)
+        }
+    }
+
+    @Test
     fun `substitute separator character gets a hint`() {
         for (c in listOf('^', '~', '|', '{')) {
             val r = parse("010950600013435210AB12${c}17261231")

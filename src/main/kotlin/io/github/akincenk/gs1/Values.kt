@@ -47,7 +47,8 @@ sealed interface Gs1Value {
 
 internal object Values {
 
-    private val UNIT = Regex("""\(([^)]+)\)""")
+    /** The brackets of a title such as "VOLUME (gal (US)), log", which may hold one inner pair. */
+    private val UNIT = Regex("""\(((?:[^()]|\([^()]*\))+)\)""")
 
     /**
      * Converts a valid raw value. [today] fixes the century of two-digit years.

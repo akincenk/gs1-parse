@@ -151,7 +151,15 @@ object Gs1 {
         return out.toString() to origin.toIntArray()
     }
 
-    private class Piece(val position: Int, val def: AiDefinition, val raw: String) {
+    private class Piece(
+        val position: Int,
+        val def: AiDefinition,
+        val raw: String,
+        /** Position of each character of [raw] (and the end) where escapes make it differ from [position] + index. */
+        private val origin: List<Int>? = null,
+    ) {
+        fun positionOf(offset: Int) = origin?.get(offset) ?: (position + offset)
+
         /** Set by [validate]; stays null when the data failed a check. */
         var value: Gs1Value? = null
     }
@@ -247,13 +255,16 @@ object Gs1 {
             }
             // Value runs to the next unescaped "("; "\(" stands for a literal "(".
             val value = StringBuilder()
+            val origin = mutableListOf<Int>()
             var i = close + 1
             while (i < data.length && data[i] != '(') {
+                origin += i
                 if (data[i] == '\\' && i + 1 < data.length && data[i + 1] == '(') i++
                 value.append(data[i])
                 i++
             }
-            pieces += Piece(close + 1, def, value.toString())
+            origin += i
+            pieces += Piece(close + 1, def, value.toString(), origin)
             pos = i
         }
         return pieces
@@ -265,7 +276,7 @@ object Gs1 {
         val notChecked = mutableListOf<String>()
         val before = errors.size
         fun fail(offset: Int, message: String) {
-            errors += Gs1Issue(piece.position + offset, def.ai, "(${def.ai}) $message")
+            errors += Gs1Issue(piece.positionOf(offset), def.ai, "(${def.ai}) $message")
         }
 
         if (raw.isEmpty()) fail(0, "has no data")
