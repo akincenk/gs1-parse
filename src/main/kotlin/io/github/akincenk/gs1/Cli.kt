@@ -7,9 +7,11 @@ import kotlin.system.exitProcess
 
 private const val USAGE = """Usage: gs1-parse [options] [DATA ...]
 
-Parses GS1 element strings from GS1-128, GS1 DataMatrix, GS1 QR and DataBar scans.
+Parses GS1 element strings from GS1-128, GS1 DataMatrix, GS1 QR and DataBar scans,
+and GS1 Digital Link URIs.
 DATA is raw scanner output (GS character as separator, optional ]C1 / ]d2 / ]Q3 / ]e0 prefix)
-or the bracketed form "(01)09506000134352(17)261231(10)AB12".
+or the bracketed form "(01)09506000134352(17)261231(10)AB12",
+or a URI such as "https://id.gs1.org/01/09506000134352/10/AB12?17=261231".
 With no DATA, reads one scan per line from standard input.
 
 Options:
@@ -118,7 +120,7 @@ private fun usage(err: PrintStream, message: String): Int {
 private fun printText(scan: String, r: Gs1Result, out: PrintStream) {
     out.println("scan: ${visible(scan)}")
     for (e in r.elements) {
-        val shown = e.value?.let(::describe) ?: e.raw
+        val shown = e.value?.let(::describe) ?: visible(e.raw)
         out.println("  (${e.ai}) ${e.title}: $shown")
         if (e.notChecked.isNotEmpty()) out.println("      not checked: ${e.notChecked.joinToString()}")
     }
