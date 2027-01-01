@@ -35,6 +35,13 @@ class CliTest {
     }
 
     @Test
+    fun `control characters decoded from a URI do not reach the terminal`() {
+        val r = run("https://id.gs1.org/01/09506000134352/10/A%1B%5B31mX%0A%9B?99=%1B%07&4300=%251B")
+        assertTrue("(10) BATCH/LOT: A<0x1B>[31mX<0x0A><0x9B>" in r.out, r.out)
+        assertTrue(r.out.none { it.isISOControl() && it != '\n' }, r.out)
+    }
+
+    @Test
     fun `digital link example finds each planted error`() {
         val r = run(stdin = java.io.File("examples/digital-link-scans.txt").readLines())
         assertEquals(1, r.code)

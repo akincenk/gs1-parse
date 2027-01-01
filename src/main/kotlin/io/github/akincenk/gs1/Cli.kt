@@ -120,7 +120,7 @@ private fun usage(err: PrintStream, message: String): Int {
 private fun printText(scan: String, r: Gs1Result, out: PrintStream) {
     out.println("scan: ${visible(scan)}")
     for (e in r.elements) {
-        val shown = e.value?.let(::describe) ?: e.raw
+        val shown = e.value?.let(::describe) ?: visible(e.raw)
         out.println("  (${e.ai}) ${e.title}: $shown")
         if (e.notChecked.isNotEmpty()) out.println("      not checked: ${e.notChecked.joinToString()}")
     }
