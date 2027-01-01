@@ -33,7 +33,8 @@ the number in front is the issue number. Estimates are rough.
 
 6. **GS1 Digital Link URIs (3.5 h).** Parse `https://example.com/01/09506000134352/10/AB12?17=280531`
    into the same result, using the `dlpkey` qualifier order from the dictionary and percent
-   decoding.
+   decoding. **Done:** rules from the URI Syntax standard 1.7.0 and the dictionary, compared with the
+   GS1 Syntax Engine on 100,000 generated URIs; 2,000 are kept as test data.
 7. **Encoder (2.5 h).** Build element strings from a list of (AI, value) pairs: raw form with GS
    only where needed, bracketed form, and a human readable line. Round-trip tests with the parser.
 8. **GTIN helpers (1.5 h).** Normalize GTIN-8/12/13 to GTIN-14, compute check digits, read the

@@ -54,9 +54,13 @@ object Gs1 {
     /** Symbology identifiers (ISO/IEC 15424) that announce GS1 data. */
     private val GS1_SYMBOLOGY_IDS = setOf("]C1", "]e0", "]d2", "]Q3", "]J1")
 
+    /** Plain QR Code, Data Matrix and DotCode, the 2D symbols that carry a GS1 Digital Link URI. */
+    private val URI_SYMBOLOGY_IDS = setOf("]Q1", "]d1", "]J0")
+
     /**
      * Parses scanner output such as `]C1` + `0109506000134352` + `17261231` + GS + `10AB12`,
-     * or the bracketed form `(01)09506000134352(17)261231(10)AB12`.
+     * the bracketed form `(01)09506000134352(17)261231(10)AB12`,
+     * or a GS1 Digital Link URI such as `https://id.gs1.org/01/09506000134352/10/AB12?17=261231`.
      * Never throws for bad input; problems are returned in [Gs1Result.errors].
      */
     fun parse(input: String, options: ParseOptions = ParseOptions()): Gs1Result = parseItem(listOf(input), options).single()
@@ -101,9 +105,11 @@ object Gs1 {
 
         var data = input.trimEnd('\r', '\n')
         var prefix = 0
+        var isUri = DigitalLink.isUri(data)
         if (data.startsWith("]")) {
             val id = data.take(3)
-            if (id !in GS1_SYMBOLOGY_IDS) {
+            isUri = id in URI_SYMBOLOGY_IDS && DigitalLink.isUri(data.substring(3))
+            if (id !in GS1_SYMBOLOGY_IDS && !isUri) {
                 errors += Gs1Issue(0, null, "symbology identifier $id does not mark GS1 data")
                 return Scan(emptyList(), emptyList(), errors, warnings)
             }
@@ -116,7 +122,9 @@ object Gs1 {
         }
 
         var origin: IntArray? = null
-        val pieces = if (data.startsWith("(")) {
+        val pieces = if (isUri) {
+            DigitalLink.split(data, options.dictionary, errors)
+        } else if (data.startsWith("(")) {
             splitBracketed(data, options.dictionary, errors)
         } else {
             if (options.separator != GS.toString()) {
@@ -151,12 +159,13 @@ object Gs1 {
         return out.toString() to origin.toIntArray()
     }
 
-    private class Piece(
+    internal class Piece(
         val position: Int,
         val def: AiDefinition,
         val raw: String,
         /** Position of each character of [raw] (and the end) where escapes make it differ from [position] + index. */
         private val origin: List<Int>? = null,
+        val fromUri: Boolean = false,
     ) {
         fun positionOf(offset: Int) = origin?.get(offset) ?: (position + offset)
 
@@ -282,6 +291,10 @@ object Gs1 {
         if (raw.isEmpty()) fail(0, "has no data")
         if (raw.length > def.maxLength) fail(def.maxLength, "is ${raw.length} characters, at most ${def.maxLength} allowed")
 
+        if (raw.isNotEmpty() && def.fixedLength != null && raw.length < def.fixedLength) {
+            fail(0, "needs ${def.fixedLength} characters, got ${raw.length}")
+        }
+
         var offset = 0
         for (comp in def.components) {
             if (errors.size > before) break
@@ -297,7 +310,7 @@ object Gs1 {
             val part = raw.substring(offset, offset + len)
             val bad = part.indexOfFirst { !comp.charSet.accepts(it) }
             if (bad >= 0) {
-                val hint = if (part[bad] in SUBSTITUTE_SEPARATORS) {
+                val hint = if (!piece.fromUri && part[bad] in SUBSTITUTE_SEPARATORS) {
                     "; if the scanner sends '${part[bad]}' for FNC1, set it as the separator (--sep in the CLI)"
                 } else {
                     ""
@@ -378,5 +391,5 @@ object Gs1 {
         CharSet.Z -> "base64url"
     }
 
-    private fun printable(c: Char) = if (c < ' ' || c == '\u007F') "\\u%04x".format(c.code) else c.toString()
+    internal fun printable(c: Char) = if (c.isISOControl()) "\\u%04x".format(c.code) else c.toString()
 }

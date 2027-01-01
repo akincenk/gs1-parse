@@ -1,0 +1,15 @@
+]Q1https://id.gs1.org/01/09506000134352/10/AB12?17=270228
+]Q1https://shop.example.com/products/cheese/01/09506000134352?15=270115&3103=001250
+]d1https://id.gs1.org/01/09506000134352/22/2A/10/L-77/21/SN000183?11=261230
+https://id.gs1.org/00/106141411234567897?02=10614141000453&37=48&10=AB12
+]Q1https://example.com/01/09506000134352/10/AB%2F12?linkType=gs1:pip&lang=en#top
+https://id.gs1.org/414/9506000000015/254/DOCK%2D3
+https://id.gs1.org/8004/9506000FORK07
+]Q1https://id.gs1.org/01/09506000134352/21/SN000183/10/AB12
+]Q1https://id.gs1.org/01/09506000134352?10=AB12&17=270228
+]Q1https://id.gs1.org/01/9506000134352/10/AB12
+]Q1https://id.gs1.org/01/09506000134353/10/AB12
+]Q1https://id.gs1.org/01/09506000134352/10/AB12?15=270231
+]Q1https://shop.example.com/recipes/cheese-toast
+]Q1https://id.gs1.org/01/09506000134352/10/AB12/
+]Q1https://id.gs1.org/01/09506000134352?236=12098

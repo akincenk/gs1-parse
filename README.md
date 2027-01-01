@@ -4,7 +4,7 @@
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/akincenk/gs1-parse/badge)](https://scorecard.dev/viewer/?uri=github.com/akincenk/gs1-parse)
 
 Kotlin library and command line tool that reads GS1 barcode data (GS1-128, GS1 DataMatrix,
-GS1 QR Code, GS1 DataBar) and turns it into checked, typed values: GTINs and SSCCs with their
+GS1 QR Code, GS1 DataBar) and GS1 Digital Link web addresses, and turns it into checked, typed values: GTINs and SSCCs with their
 check digit verified, dates with the right century, weights and prices with the decimal point
 in place, counts as numbers.
 
@@ -31,6 +31,15 @@ It also helps when you are debugging a scanner setup: the CLI shows exactly wher
   element strings separated by the GS character (ASCII 29, what scanners send for FNC1).
 - Reads the bracketed form printed under barcodes, `(01)09506000134352(10)AB12`. A literal `(`
   inside a value is written `\(`.
+- Reads GS1 Digital Link URIs, the web addresses in newer QR codes:
+  `https://id.gs1.org/01/09506000134352/10/AB12?17=280531` gives the same result as
+  `(01)09506000134352(10)AB12(17)280531`. Any domain and any path before the key are fine, and
+  parameters that are not AIs (`linkType`) are ignored. The order of the AIs in the path, and which
+  ones may follow the `?`, are checked. Compressed links are not read, nor the old `/gtin/` spelling,
+  nor a GTIN shorter than 14 digits, which the standard dropped. Same pass or fail as the GS1 Syntax
+  Engine on 100,000 generated URIs, apart from the company prefix checks named below and the
+  period check of (7007), which the engine does not have. `;` between parameters is accepted as the
+  standard says; the engine only knows `&`.
 - Knows every Application Identifier in the official
   [GS1 Barcode Syntax Dictionary](https://github.com/gs1/gs1-syntax-dictionary), which is bundled
   as a resource. Lengths, character sets and optional parts come from that file, not from a
@@ -101,6 +110,7 @@ gs1-parse --today 2026-11-21 < examples/receiving-dock-scans.txt
 gs1-parse --item "(00)106141410000000019" "(02)10614141000453(37)48"   # two barcodes on one pallet label
 gs1-parse --item < examples/pallet-labels.txt   # a blank line ends an item
 gs1-parse --json "(415)9520123456788(8020)1234567890(3912)1241999"   # payment slip: pay to, reference, amount
+gs1-parse "https://id.gs1.org/01/09506000134352/10/AB12?17=280531"   # GS1 Digital Link; quote it, & and ? mean something to the shell
 gs1-parse --sep '^' '010950600013435210AB12^17280531'  # scanner sends ^ for FNC1
 gs1-parse --sep '{GS}' '010950600013435210AB12{GS}17280531'  # scanner sends a text marker
 ```

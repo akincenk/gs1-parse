@@ -27,7 +27,15 @@ temperature, piece 3 of 2, hour 25, package type `PLT`, an IBAN with one digit c
 check pair, winding direction 5, a `!` importer index and a broken `%` sequence. All nine are
 reported and the other nine labels are valid.
 
+`digital-link-scans.txt` is a made-up log of 15 scans of QR and Data Matrix codes that hold a GS1
+Digital Link, as a shop's goods-in desk would see them. The first seven are correct: batch and expiry,
+catch weight on a shop's own domain, a serial number, a pallet with its content, an encoded `/` in a
+batch number, a dock door and a forklift. The other eight have one problem each: serial before batch,
+batch after the `?`, a 13-digit GTIN, a wrong check digit, 31 February, a recipe page without any key,
+a `/` at the end, and a parameter `236`, which is no AI.
+
 ```sh
+gs1-parse --today 2027-01-01 < examples/digital-link-scans.txt
 gs1-parse --today 2026-11-21 < examples/receiving-dock-scans.txt
 gs1-parse --json --today 2026-11-21 < examples/receiving-dock-scans.txt
 gs1-parse --no-associations --today 2026-11-21 < examples/receiving-dock-scans.txt

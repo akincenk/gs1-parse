@@ -35,6 +35,15 @@ class CliTest {
     }
 
     @Test
+    fun `digital link example finds each planted error`() {
+        val r = run(stdin = java.io.File("examples/digital-link-scans.txt").readLines())
+        assertEquals(1, r.code)
+        val verdicts = r.out.lines().filter { it == "  valid" || it == "  INVALID" }.map { it.trim() }
+        assertEquals(List(7) { "valid" } + List(8) { "INVALID" }, verdicts)
+        assertEquals(8, r.out.lines().count { it.startsWith("  error at ") })
+    }
+
+    @Test
     fun `outbound label example finds each planted error`() {
         val scans = java.io.File("examples/outbound-labels.txt").readLines()
         val r = run(stdin = scans)
