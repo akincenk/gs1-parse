@@ -51,6 +51,15 @@ class CliTest {
     }
 
     @Test
+    fun `shop shelf example finds each planted error`() {
+        val r = run(stdin = java.io.File("examples/shop-shelf-scans.txt").readLines())
+        assertEquals(1, r.code)
+        val verdicts = r.out.lines().filter { it == "  valid" || it == "  INVALID" }.map { it.trim() }
+        assertEquals(List(5) { "valid" } + List(4) { "INVALID" }, verdicts)
+        assertTrue("  (01) GTIN: 00000095200019" in r.out, r.out)
+    }
+
+    @Test
     fun `outbound label example finds each planted error`() {
         val scans = java.io.File("examples/outbound-labels.txt").readLines()
         val r = run(stdin = scans)

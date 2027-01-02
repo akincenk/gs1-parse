@@ -29,6 +29,12 @@ It also helps when you are debugging a scanner setup: the CLI shows exactly wher
 
 - Reads raw scanner output: optional symbology identifier (`]C1`, `]d2`, `]Q3`, `]e0`, `]J1`),
   element strings separated by the GS character (ASCII 29, what scanners send for FNC1).
+- Reads EAN-13, UPC, EAN-8 and ITF-14 scans when the scanner sends the symbology identifier
+  (`]E0`, `]E4`, `]I1`): `]E09506000134352` gives `(01) 09506000134352`, padded to 14 digits and with
+  the check digit verified. Numbers that a store or country uses for its own purposes (prefixes 02, 04
+  and 20 to 29, such as price labels from a deli scale), coupons and refund receipts are refused, because
+  they are not GTINs. Without the identifier, bare digits are read as an element string. Scans with an
+  add-on symbol (`]E1`, `]E2`, `]E3`) are not read.
 - Reads the bracketed form printed under barcodes, `(01)09506000134352(10)AB12`. A literal `(`
   inside a value is written `\(`.
 - Reads GS1 Digital Link URIs, the web addresses in newer QR codes:
@@ -52,8 +58,6 @@ It also helps when you are debugging a scanner setup: the CLI shows exactly wher
   `Gs1.parseItem` (`--item` in the CLI) checks them over all scans of one item, and also that an
   AI has the same value in each of them. When you only have one barcode of several, turn the
   pairing rules off with `ParseOptions(checkAssociations = false)` or `--no-associations`.
-  EAN/UPC and ITF-14 barcodes carry a GTIN without an AI and are not recognized; pass such a scan
-  as `(01)` and the GTIN padded to 14 digits.
 - Typed values: `Date` (century from the GS1 sliding window rule), `DateTime`, `Decimal` with
   unit for (31nn)-(36nn) measures and (39nn) amounts and prices, `Money` with currency for (391n)
   and (393n), `Count` for (30) and (37), `DateRange` for a harvest period (7007), temperatures
@@ -151,6 +155,15 @@ When an item has several barcodes, parse them together. You get one result per s
 ```kotlin
 val label = Gs1.parseItem(listOf("(00)106141410000000019", "(02)10614141000453(37)48"))
 val ok = label.all { it.isValid }                          // true, (37) finds its (00) in the other scan
+```
+
+`Gtin` has helpers for the numbers in (01) and (02):
+
+```kotlin
+Gtin.normalize("9506000134352")              // "09506000134352"; null for a wrong check digit or a store's own number
+Gtin.checkDigit("950600013435")              // 2
+Gtin.indicator("10614141000453")             // 1, a grouping such as a case
+Gtin.isVariableMeasure("90614141000459")     // true, indicator 9: weight or size varies
 ```
 
 `ParseOptions(today = ...)` fixes the reference date for two-digit years, which keeps tests stable.

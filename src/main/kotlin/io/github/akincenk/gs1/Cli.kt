@@ -8,7 +8,7 @@ import kotlin.system.exitProcess
 private const val USAGE = """Usage: gs1-parse [options] [DATA ...]
 
 Parses GS1 element strings from GS1-128, GS1 DataMatrix, GS1 QR and DataBar scans,
-and GS1 Digital Link URIs.
+GS1 Digital Link URIs, and EAN/UPC and ITF-14 scans that start with ]E0, ]E4 or ]I1.
 DATA is raw scanner output (GS character as separator, optional ]C1 / ]d2 / ]Q3 / ]e0 prefix)
 or the bracketed form "(01)09506000134352(17)261231(10)AB12",
 or a URI such as "https://id.gs1.org/01/09506000134352/10/AB12?17=261231".
