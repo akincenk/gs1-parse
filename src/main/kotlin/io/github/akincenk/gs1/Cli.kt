@@ -180,10 +180,16 @@ private fun csvRows(scan: String, r: Gs1Result): List<List<String>> {
 
 private val PLAIN_NUMBER = Regex("-?[0-9]+(\\.[0-9]+)?")
 
+/**
+ * Where a cell could start with a formula sign (ASCII or full width): at the start of the field, and after a ";",
+ * because Excel splits at ";" instead of "," in countries with a decimal comma.
+ */
+private val FORMULA_START = Regex("(^|;[\\s\\u00a0\"]*)(?=[=+\\-@\uFF1D\uFF0B\uFF0D\uFF20])")
+
 /** One line as RFC 4180 defines it. A field a spreadsheet would run as a formula gets a leading apostrophe. */
 private fun csvRow(fields: List<String>) = fields.joinToString(",", postfix = "\r\n") { field ->
     val text = visible(field)
-    val safe = if (text.isNotEmpty() && text[0] in "=+-@" && !PLAIN_NUMBER.matches(text)) "'$text" else text
+    val safe = if (PLAIN_NUMBER.matches(text)) text else text.replace(FORMULA_START, "$1'")
     if (safe.any { it in ",\"" }) "\"" + safe.replace("\"", "\"\"") + "\"" else safe
 }
 

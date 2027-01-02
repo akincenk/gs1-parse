@@ -140,7 +140,8 @@ scan,type,ai,title,raw,value,unit,position,message,input
 ```
 
 It is UTF-8 with a byte order mark, which Excel needs to show `°C` and accents. A text that starts with
-`=`, `+`, `-` or `@` gets an apostrophe in front, so that a scanned value cannot run as a formula. Import the
+`=`, `+`, `-` or `@` gets an apostrophe in front, so that a scanned value cannot run as a formula. The same
+happens after a `;`, where Excel starts a new cell in countries with a decimal comma. Import the
 `ai` and `raw` columns as text, or the spreadsheet drops leading zeros. With `--item` the first column is the item number.
 
 With `--item`, `--json` prints one object per item, `{"valid":true,"scans":[...]}`, with the objects above

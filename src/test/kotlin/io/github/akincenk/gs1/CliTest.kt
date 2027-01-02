@@ -138,6 +138,17 @@ class CliTest {
     }
 
     @Test
+    fun `csv stops formulas after a semicolon, where some spreadsheets start a new cell`() {
+        fun raw(value: String) = run("--csv", "--no-associations", "(10)$value").out.split("\r\n")[1].substringAfter("BATCH/LOT,").substringBefore(",")
+        assertEquals("A;'=1+1", raw("A;=1+1"))
+        assertEquals("A;;'-1;'+2", raw("A;;-1;+2"))
+        assertEquals("\"A;\"\"'=1+1\"", raw("A;\"=1+1"))
+        assertEquals("A;B=1", raw("A;B=1"))
+        val decoded = run("--csv", "--no-associations", "(4300)%EF%BC%9D1+1%3B+%401").out
+        assertTrue(",'\uFF1D1 1; '@1," in decoded, decoded)
+    }
+
+    @Test
     fun `csv with items numbers the scans through the whole run`() {
         val r = run("--item", "--csv", stdin = listOf("(00)106141410000000019", "(02)10614141000453(37)48", "", "(10)AB"))
         val rows = r.out.removePrefix("\uFEFF").split("\r\n").filter { it.isNotEmpty() }
