@@ -107,6 +107,50 @@ class CliTest {
     }
 
     @Test
+    fun `csv output`() {
+        val scan = "(01)09506000134352(3103)001250(3922)1999(17)280200"
+        val r = run("--csv", "--no-associations", scan, "(4333)001800-", "]C0X")
+        assertEquals(1, r.code)
+        assertEquals(
+            listOf(
+                "\uFEFFscan,type,ai,title,raw,value,unit,position,message,input",
+                "1,element,01,GTIN,09506000134352,09506000134352,,,,$scan",
+                "1,element,3103,NET WEIGHT (kg),001250,1.250,kg,,,$scan",
+                "1,element,3922,PRICE,1999,19.99,,,,$scan",
+                "1,element,17,USE BY or EXPIRY,280200,2028-02-29,,,,$scan",
+                "2,element,4333,MIN TEMP C.,001800-,-18.00,°C,,,(4333)001800-",
+                "3,error,,,,,,0,symbology identifier ]C0 does not mark GS1 data,]C0X",
+                "",
+            ),
+            r.out.split("\r\n"),
+        )
+    }
+
+    @Test
+    fun `csv quotes fields and stops formulas and control characters`() {
+        val r = run("--csv", "--no-associations", "(10)=1+1,\"A\"(21)+A(240)-5(241)-5+1(4300)%40A%0A%1B")
+        val rows = r.out.split("\r\n").drop(1).map { it.substringBefore(",,,,") }
+        assertEquals("1,element,10,BATCH/LOT,\"'=1+1,\"\"A\"\"\",\"'=1+1,\"\"A\"\"\"", rows[0])
+        assertEquals("1,element,21,SERIAL,'+A,'+A", rows[1])
+        assertEquals("1,element,240,ADDITIONAL ID,-5,-5", rows[2])
+        assertEquals("1,element,241,CUST. PART No.,'-5+1,'-5+1", rows[3])
+        assertEquals("1,element,4300,SHIP TO COMP,%40A%0A%1B,'@A<0x0A><0x1B>", rows[4])
+    }
+
+    @Test
+    fun `csv with items numbers the scans through the whole run`() {
+        val r = run("--item", "--csv", stdin = listOf("(00)106141410000000019", "(02)10614141000453(37)48", "", "(10)AB"))
+        val rows = r.out.removePrefix("\uFEFF").split("\r\n").filter { it.isNotEmpty() }
+        assertTrue(rows[0].startsWith("item,scan,type,"))
+        assertEquals(listOf("1,1,element", "1,2,element", "1,2,element", "2,3,element", "2,3,error"), rows.drop(1).map { it.split(",").take(3).joinToString(",") })
+    }
+
+    @Test
+    fun `csv and json together are refused`() {
+        assertEquals(2, run("--csv", "--json", "(10)A").code)
+    }
+
+    @Test
     fun `reads stdin line by line and skips blank lines`() {
         val r = run("--json", stdin = listOf("(10)A", "", "(01)1"))
         assertEquals(1, r.code)
