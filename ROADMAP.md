@@ -55,7 +55,8 @@ the number in front is the issue number. Estimates are rough.
 ## Quality and release
 
 11. **Property-based tests (2 h).** Generate random valid element strings from the dictionary,
-    encode, parse, compare. Feed random bytes and assert the parser never throws.
+    encode, parse, compare. Feed random bytes and assert the parser never throws. **Done:**
+    `PropertyTest`, all AIs in the dictionary, no extra dependency.
 12. **Dictionary update script (1.5 h).** Script that downloads a given upstream commit,
     records it in the README, and runs the tests; a scheduled job (at most once a day) that opens
     an issue when upstream has a newer release.
