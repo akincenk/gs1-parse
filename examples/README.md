@@ -34,7 +34,13 @@ batch number, a dock door and a forklift. The other eight have one problem each:
 batch after the `?`, a 13-digit GTIN, a wrong check digit, 31 February, a recipe page without any key,
 a `/` at the end, and a parameter `236`, which is no AI.
 
+`shop-shelf-scans.txt` is a made-up log of 9 shop barcodes from a scanner that sends symbology
+identifiers: an EAN-13, a UPC-A, an EAN-8, the ITF-14 of a case and of a variable measure case. The last
+four are refused: a price label from a deli scale, two digits swapped, a UPC-A without its
+leading zero, and a coupon.
+
 ```sh
+gs1-parse < examples/shop-shelf-scans.txt
 gs1-parse --today 2027-01-01 < examples/digital-link-scans.txt
 gs1-parse --today 2026-11-21 < examples/receiving-dock-scans.txt
 gs1-parse --json --today 2026-11-21 < examples/receiving-dock-scans.txt

@@ -6,7 +6,7 @@ import java.time.LocalDate
 data class Gs1Element(
     val ai: String,
     val title: String,
-    /** Data exactly as scanned, without the AI. */
+    /** Data exactly as scanned, without the AI. A GTIN from an EAN/UPC barcode is padded to 14 digits. */
     val raw: String,
     /** Typed value, or null when the data failed a check. */
     val value: Gs1Value?,
@@ -54,6 +54,9 @@ object Gs1 {
     /** Symbology identifiers (ISO/IEC 15424) that announce GS1 data. */
     private val GS1_SYMBOLOGY_IDS = setOf("]C1", "]e0", "]d2", "]Q3", "]J1")
 
+    /** EAN-13, UPC-A and UPC-E, EAN-8, and ITF-14: barcodes that hold a GTIN of this many digits and no AI. */
+    private val GTIN_SYMBOLOGY_IDS = mapOf("]E0" to 13, "]E4" to 8, "]I1" to 14)
+
     /** Plain QR Code, Data Matrix and DotCode, the 2D symbols that carry a GS1 Digital Link URI. */
     private val URI_SYMBOLOGY_IDS = setOf("]Q1", "]d1", "]J0")
 
@@ -61,6 +64,7 @@ object Gs1 {
      * Parses scanner output such as `]C1` + `0109506000134352` + `17261231` + GS + `10AB12`,
      * the bracketed form `(01)09506000134352(17)261231(10)AB12`,
      * or a GS1 Digital Link URI such as `https://id.gs1.org/01/09506000134352/10/AB12?17=261231`.
+     * EAN/UPC and ITF-14 scans with their symbology identifier, such as `]E09506000134352`, give a (01).
      * Never throws for bad input; problems are returned in [Gs1Result.errors].
      */
     fun parse(input: String, options: ParseOptions = ParseOptions()): Gs1Result = parseItem(listOf(input), options).single()
@@ -106,10 +110,12 @@ object Gs1 {
         var data = input.trimEnd('\r', '\n')
         var prefix = 0
         var isUri = DigitalLink.isUri(data)
+        var gtinLength: Int? = null
         if (data.startsWith("]")) {
             val id = data.take(3)
             isUri = id in URI_SYMBOLOGY_IDS && DigitalLink.isUri(data.substring(3))
-            if (id !in GS1_SYMBOLOGY_IDS && !isUri) {
+            gtinLength = GTIN_SYMBOLOGY_IDS[id]
+            if (id !in GS1_SYMBOLOGY_IDS && gtinLength == null && !isUri) {
                 errors += Gs1Issue(0, null, "symbology identifier $id does not mark GS1 data")
                 return Scan(emptyList(), emptyList(), errors, warnings)
             }
@@ -122,7 +128,9 @@ object Gs1 {
         }
 
         var origin: IntArray? = null
-        val pieces = if (isUri) {
+        val pieces = if (gtinLength != null) {
+            listOfNotNull(readGtin(data, gtinLength, options.dictionary, errors))
+        } else if (isUri) {
             DigitalLink.split(data, options.dictionary, errors)
         } else if (data.startsWith("(")) {
             splitBracketed(data, options.dictionary, errors)
@@ -137,6 +145,23 @@ object Gs1 {
 
         val elements = pieces.map { validate(it, options.today, errors) }
         return Scan(pieces, elements, errors, warnings, prefix, origin)
+    }
+
+    /** The data of an EAN/UPC or ITF-14 barcode as a (01); [validate] tests the check digit. */
+    private fun readGtin(data: String, length: Int, dict: Gs1Dictionary, errors: MutableList<Gs1Issue>): Piece? {
+        val bad = data.indexOfFirst { it !in '0'..'9' }
+        val gtin = data.padStart(14, '0')
+        val def = dict["01"]
+        val problem = when {
+            bad >= 0 -> "character '${printable(data[bad])}' is not allowed in this barcode (digits only)"
+            data.length != length -> "this barcode needs $length digits, got ${data.length}"
+            else -> Gtin.notATradeItem(gtin)?.let { "$data $it" }
+        }
+        if (def == null || problem != null) {
+            errors += Gs1Issue(maxOf(bad, 0), null, problem ?: "unknown AI (01)")
+            return null
+        }
+        return Piece(0, def, gtin)
     }
 
     /** Replaces every [marker] with GS; the array maps each output index (and the end) to its input index. */

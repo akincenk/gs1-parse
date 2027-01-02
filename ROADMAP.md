@@ -38,7 +38,8 @@ the number in front is the issue number. Estimates are rough.
 7. **Encoder (2.5 h).** Build element strings from a list of (AI, value) pairs: raw form with GS
    only where needed, bracketed form, and a human readable line. Round-trip tests with the parser.
 8. **GTIN helpers (1.5 h).** Normalize GTIN-8/12/13 to GTIN-14, compute check digits, read the
-   indicator digit and detect variable measure items (indicator 9).
+   indicator digit and detect variable measure items (indicator 9). **Done:** `Gtin`, used for EAN/UPC
+   and ITF-14 scans (`]E0`, `]E4`, `]I1`), which now give a (01).
 9. **Typed values for multi-part AIs (2 h).** Date ranges (7007), temperatures with sign
    (4330-4333), date and time with optional minutes and seconds (8008), postal code with country
    (421), piece of total (8026). **Done**, together with (4309) GEO positions in degrees and the
