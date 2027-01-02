@@ -28,6 +28,19 @@ data class Gs1Result(
     operator fun get(ai: String): Gs1Element? = elements.firstOrNull { it.ai == ai }
 }
 
+/** The same elements written in three ways by [Gs1.encode]. */
+data class Gs1Encoded(
+    /** Data for the barcode, with [Gs1.GS] where FNC1 is needed. The FNC1 that starts the symbol is not included. */
+    val raw: String,
+    /** The form `(01)09506000134352(10)AB12`, with a `(` inside a value written `\(`. */
+    val bracketed: String,
+    /** The line to print under the barcode: a space between elements and no escapes. */
+    val humanReadable: String,
+)
+
+/** [encoded] is null when there are [errors]. */
+data class Gs1EncodeResult(val encoded: Gs1Encoded?, val errors: List<Gs1Issue>)
+
 data class ParseOptions(
     /** Reference date for two-digit years. */
     val today: LocalDate = LocalDate.now(),
@@ -77,7 +90,38 @@ object Gs1 {
      */
     fun parseItem(scans: List<String>, options: ParseOptions = ParseOptions()): List<Gs1Result> {
         require(options.separator.isNotEmpty()) { "separator must not be empty" }
-        val read = scans.map { readScan(it, options) }
+        return finish(scans.map { readScan(it, options) }, options)
+    }
+
+    /**
+     * Writes AI and value pairs, such as `"01" to "09506000134352"`, as an element string, in the order given.
+     * The checks are those of [parse]; [ParseOptions.separator] is not used. Never throws for bad input.
+     * [Gs1Issue.position] counts from the start of the value of [Gs1Issue.ai].
+     */
+    fun encode(elements: List<Pair<String, String>>, options: ParseOptions = ParseOptions()): Gs1EncodeResult {
+        val errors = mutableListOf<Gs1Issue>()
+        if (elements.isEmpty()) errors += Gs1Issue(0, null, "no data")
+        val pieces = elements.mapNotNull { (ai, value) ->
+            val def = options.dictionary[ai]
+            if (def == null) errors += Gs1Issue(0, ai, "unknown AI ($ai)")
+            def?.let { Piece(0, it, value, separatorHint = false) }
+        }
+        val checked = pieces.map { validate(it, options.today, errors) }
+        val result = finish(listOf(Scan(pieces, checked, errors, emptyList())), options).single()
+        if (!result.isValid) return Gs1EncodeResult(null, result.errors)
+        val raw = pieces.withIndex().joinToString("") { (i, p) ->
+            p.def.ai + p.raw + if (p.def.predefinedLength || i == pieces.lastIndex) "" else GS
+        }
+        val encoded = Gs1Encoded(
+            raw = raw,
+            bracketed = pieces.joinToString("") { "(${it.def.ai})" + it.raw.replace("(", "\\(") },
+            humanReadable = pieces.joinToString(" ") { "(${it.def.ai})${it.raw}" },
+        )
+        return Gs1EncodeResult(encoded, emptyList())
+    }
+
+    /** Checks that need all elements of the item, after each scan was read on its own. */
+    private fun finish(read: List<Scan>, options: ParseOptions): List<Gs1Result> {
         val pieces = read.flatMap { it.pieces }
         fun report(piece: Piece, message: String) {
             read.first { piece in it.pieces }.errors += Gs1Issue(piece.position, piece.def.ai, message)
@@ -190,7 +234,8 @@ object Gs1 {
         val raw: String,
         /** Position of each character of [raw] (and the end) where escapes make it differ from [position] + index. */
         private val origin: List<Int>? = null,
-        val fromUri: Boolean = false,
+        /** False when the data did not come from a scanner, so a wrong separator setting cannot explain a bad character. */
+        val separatorHint: Boolean = true,
     ) {
         fun positionOf(offset: Int) = origin?.get(offset) ?: (position + offset)
 
@@ -335,7 +380,7 @@ object Gs1 {
             val part = raw.substring(offset, offset + len)
             val bad = part.indexOfFirst { !comp.charSet.accepts(it) }
             if (bad >= 0) {
-                val hint = if (!piece.fromUri && part[bad] in SUBSTITUTE_SEPARATORS) {
+                val hint = if (piece.separatorHint && part[bad] in SUBSTITUTE_SEPARATORS) {
                     "; if the scanner sends '${part[bad]}' for FNC1, set it as the separator (--sep in the CLI)"
                 } else {
                     ""

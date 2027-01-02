@@ -37,6 +37,7 @@ the number in front is the issue number. Estimates are rough.
    GS1 Syntax Engine on 100,000 generated URIs; 2,000 are kept as test data.
 7. **Encoder (2.5 h).** Build element strings from a list of (AI, value) pairs: raw form with GS
    only where needed, bracketed form, and a human readable line. Round-trip tests with the parser.
+   **Done:** `Gs1.encode`.
 8. **GTIN helpers (1.5 h).** Normalize GTIN-8/12/13 to GTIN-14, compute check digits, read the
    indicator digit and detect variable measure items (indicator 9). **Done:** `Gtin`, used for EAN/UPC
    and ITF-14 scans (`]E0`, `]E4`, `]I1`), which now give a (01).
