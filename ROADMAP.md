@@ -46,7 +46,7 @@ the number in front is the issue number. Estimates are rough.
    (421), piece of total (8026). **Done**, together with (4309) GEO positions in degrees and the
    decoded text of the percent-encoded address AIs.
 10. **CSV output in the CLI (1.5 h).** `--csv` writes one row per element (scan number, AI,
-    title, raw, typed value, errors) for scan logs that go into a spreadsheet.
+    title, raw, typed value, errors) for scan logs that go into a spreadsheet. **Done.**
 
 17. **Pairing rules across the barcodes of one item (2 h).** GS1 applies pairings to all barcodes on
     a physical item, so a pallet label with the SSCC in one barcode and content and count in another

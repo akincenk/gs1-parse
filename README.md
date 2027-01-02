@@ -132,7 +132,19 @@ The `--json` line prints one JSON object per scan:
 Text gets a `value` field only when decoding changed it, so `raw` is the text when `value` is missing.
 Characters outside ASCII are written as `\u` escapes.
 
-With `--item` it prints one object per item, `{"valid":true,"scans":[...]}`, with the objects above
+`--csv` prints a table for a spreadsheet, one row per element, error and warning:
+
+```
+scan,type,ai,title,raw,value,unit,position,message,input
+1,element,3103,NET WEIGHT (kg),001250,1.250,kg,,,(01)09506000134352(3103)001250
+```
+
+It is UTF-8 with a byte order mark, which Excel needs to show `°C` and accents. A text that starts with
+`=`, `+`, `-` or `@` gets an apostrophe in front, so that a scanned value cannot run as a formula. The same
+happens after a `;`, where Excel starts a new cell in countries with a decimal comma. Import the
+`ai` and `raw` columns as text, or the spreadsheet drops leading zeros. With `--item` the first column is the item number.
+
+With `--item`, `--json` prints one object per item, `{"valid":true,"scans":[...]}`, with the objects above
 in `scans`.
 
 Exit status is 0 when every scan is valid, 1 when at least one is not, 2 for usage errors.
