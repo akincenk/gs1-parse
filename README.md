@@ -157,6 +157,19 @@ val label = Gs1.parseItem(listOf("(00)106141410000000019", "(02)10614141000453(3
 val ok = label.all { it.isValid }                          // true, (37) finds its (00) in the other scan
 ```
 
+`Gs1.encode` goes the other way, from AI and value pairs to the data for a barcode, with the same checks:
+
+```kotlin
+val r = Gs1.encode(listOf("01" to "09506000134352", "10" to "AB(1)", "21" to "SN7"))
+r.encoded?.raw             // "010950600013435210AB(1)" + GS + "21SN7"
+r.encoded?.bracketed       // "(01)09506000134352(10)AB\\(1)(21)SN7", reads back with Gs1.parse
+r.encoded?.humanReadable   // "(01)09506000134352 (10)AB(1) (21)SN7", to print under the barcode
+r.errors                   // why encoded is null, if it is
+```
+
+The separator GS goes after every element that is not in the predefined-length table, except the last.
+Your barcode library adds the FNC1 at the start of the symbol.
+
 `Gtin` has helpers for the numbers in (01) and (02):
 
 ```kotlin

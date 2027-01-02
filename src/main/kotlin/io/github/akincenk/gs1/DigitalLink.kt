@@ -134,7 +134,7 @@ internal object DigitalLink {
             i += if (hex) 3 else 1
         }
         origin += i
-        return Gs1.Piece(span.start, def, value.toString(), origin, fromUri = true)
+        return Gs1.Piece(span.start, def, value.toString(), origin, separatorHint = false)
     }
 
     private fun spans(text: String, start: Int, end: Int, separators: String): List<Span> {
